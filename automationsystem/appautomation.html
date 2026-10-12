@@ -1,0 +1,1887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Service Clipboard</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, Helvetica, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+        body {
+            padding: 0.75rem;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+        .app-shell {
+            width: 100%;
+            max-width: 100%;
+            background: #111827;
+            border-radius: 12px;
+            padding: 0.9rem;
+        }
+        header {
+            padding: 0.4rem 0.25rem 0.75rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        header h1 { margin: 0; font-size: clamp(1.2rem, 1.6vw, 1.55rem); letter-spacing: -0.03em; }
+        header p { margin: 0.2rem 0 0; color: #94a3b8; line-height: 1.35; font-size: 0.82rem; }
+        main { padding: 0; }
+        .panel { padding: 0; }
+
+        /* ===== SECTION BOXES ===== */
+        .section-box {
+            background: #0f172a;
+            border: 2px solid rgba(148, 163, 184, 0.15);
+            border-radius: 14px;
+            padding: 0.9rem;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+            min-height: 100%;
+        }
+        .section-box.filled {
+            border-color: #ff0000;
+            box-shadow: 0 0 12px rgba(37, 99, 235, 0.35), 0 0 24px rgba(37, 99, 235, 0.15), inset 0 0 8px rgba(37, 99, 235, 0.08);
+        }
+
+        .field { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.6rem; }
+        .field:last-child { margin-bottom: 0; }
+        .input-row { display: flex; gap: 0.4rem; align-items: center; }
+        .input-row input, .input-row textarea, .input-row select { flex: 1; }
+        .copy-field-btn { min-width: 3.4rem; padding: 0.55rem 0.65rem; font-size: 0.68rem; border-radius: 9px; border: none; background: #1f2937; color: #e2e8f0; cursor: pointer; transition: background-color 0.14s ease; flex-shrink: 0; }
+        .copy-field-btn:hover { background: #2563eb; }
+        label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.11em; color: #94a3b8; }
+        input, textarea, select { border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 10px; background: #0f172a; color: #e2e8f0; padding: 0.65rem 0.8rem; font-size: 0.88rem; outline: none; width: 100%; font-family: inherit; }
+        input:focus, textarea:focus, select:focus { border-color: #60a5fa; box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.14); }
+        textarea { min-height: 60px; resize: vertical; }
+
+        .row { display: grid; gap: 0.7rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .button-row { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; justify-content: center; }
+        button { border: none; border-radius: 999px; padding: 0.7rem 0.9rem; font-weight: 700; cursor: pointer; transition: transform 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease; font-size: 0.82rem; font-family: inherit; }
+        button:hover { transform: translateY(-1px); }
+        .primary { background: #2563eb; color: white; }
+        .secondary { background: #1e293b; color: #e2e8f0; }
+        .ghost { background: transparent; border: 1px solid rgba(148, 163, 184, 0.2); color: #e2e8f0; }
+        .danger-ghost { background: transparent; border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; }
+        .danger-ghost:hover { background: rgba(239, 68, 68, 0.08); }
+        .toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, 0.95); color: #facc15; padding: 0.8rem 1.2rem; border-radius: 999px; font-size: 0.9rem; opacity: 0; pointer-events: none; transition: opacity 0.16s ease; z-index: 100; }
+        .toast.show { opacity: 1; }
+        .address-wrapper { display: flex; gap: 0.35rem; align-items: stretch; }
+        .address-wrapper input { flex: 1; }
+        .address-ai-btn { min-width: 2.2rem; width: 2.2rem; padding: 0; border-radius: 9px; border: none; background: linear-gradient(135deg, #2563eb, #7c3aed); color: white; cursor: pointer; font-size: 0.85rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: opacity 0.14s ease; box-shadow: 0 2px 8px rgba(37,99,235,0.3); }
+        .address-ai-btn:hover { opacity: 0.85; }
+
+        /* ===== 2-COLUMN GRID ===== */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 1rem;
+            align-items: stretch;
+        }
+        .column-left, .column-right { display: flex; flex-direction: column; min-width: 0; min-height: 100%; }
+        @media (max-width: 800px) {
+            .grid-2 { grid-template-columns: 1fr; }
+        }
+
+        /* ===== iOS TOGGLE ===== */
+        .internal-note-toggle { display: flex; align-items: center; gap: 0.45rem; cursor: pointer; margin: 0; }
+        .toggle-switch { position: relative; width: 34px; height: 20px; flex-shrink: 0; }
+        .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+        .toggle-track { position: absolute; inset: 0; background: #39393d; border-radius: 999px; transition: background 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+        .toggle-switch input:checked + .toggle-track { background: #34c759; }
+        .toggle-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; background: #ffffff; border-radius: 50%; box-shadow: 0 1px 3px rgba(0,0,0,0.3); transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1); pointer-events: none; }
+        .toggle-switch input:checked ~ .toggle-knob { transform: translateX(14px); }
+        .internal-note-label { font-size: 0.68rem; color: #94a3b8; }
+        .toggle-buttons-row { display: flex; flex-wrap: wrap; gap: 0.85rem; align-items: center; margin-bottom: 0.6rem; margin-top: 0.2rem; }
+        .internal-note-field { display: none; }
+        .internal-note-field.visible { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.6rem; }
+        .note-quick-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+        .quick-action-btn { padding: 0.42rem 0.6rem; font-size: 0.68rem; background: #1e293b; border: 1px solid rgba(96,165,250,0.3); color: #60a5fa; border-radius: 7px; cursor: pointer; transition: all 0.14s; flex-shrink: 0; }
+        .quick-action-btn:hover { background: #2563eb; color: white; border-color: #2563eb; }
+
+        /* ===== SERVICE + COST ===== */
+        .service-cost-row { display: grid; grid-template-columns: 2fr 1fr; gap: 0.5rem; }
+        .service-cost-row select, .service-cost-row input { padding: 0.55rem 0.7rem; font-size: 0.83rem; }
+
+        /* ===== VOICE BUTTON (long line, subtle) ===== */
+        .voice-toggle-btn {
+            width: 100%;
+            padding: 0.6rem 1rem;
+            border-radius: 10px;
+            background: rgba(148, 163, 184, 0.08);
+            border: 1px solid rgba(148, 163, 184, 0.15);
+            color: #94a3b8;
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            transition: all 0.14s ease;
+            margin-top: auto;
+            font-family: inherit;
+        }
+        .voice-toggle-btn:hover {
+            background: rgba(148, 163, 184, 0.14);
+            color: #cbd5e1;
+            border-color: rgba(148, 163, 184, 0.25);
+        }
+        .voice-inline-panel {
+            display: none;
+            padding: 0.85rem;
+            background: #0a0f1c;
+            border: 1px solid rgba(99,102,241,0.3);
+            border-radius: 12px;
+            margin-top: 0.6rem;
+            flex-direction: column;
+            gap: 0.7rem;
+        }
+        .voice-inline-panel.open { display: flex; }
+        .voice-transcript {
+            margin: 0;
+            padding: 0.7rem;
+            background: #050912;
+            border: 1px solid rgba(148,163,184,0.18);
+            border-radius: 8px;
+            color: #cbd5e1;
+            font-size: 0.8rem;
+            min-height: 80px;
+            max-height: 140px;
+            resize: vertical;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            line-height: 1.45;
+        }
+        .voice-controls { display: flex; gap: 0.4rem; justify-content: flex-end; flex-wrap: wrap; }
+        .voice-btn { padding: 0.5rem 0.85rem; border-radius: 9px; font-size: 0.75rem; font-weight: 700; border: 1px solid transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem; transition: all 0.14s ease; font-family: inherit; }
+        .voice-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .voice-btn-primary { background: #6366f1; color: white; }
+        .voice-btn-primary:hover { background: #4f46e5; }
+        .voice-btn-primary.listening { background: #dc2626; animation: recPulse 1.4s ease-in-out infinite; }
+        @keyframes recPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(220,38,38,0.5); } 50% { box-shadow: 0 0 0 8px rgba(220,38,38,0); } }
+        .voice-btn-success { background: #10b981; color: white; }
+        .voice-btn-success:hover { background: #059669; }
+        .voice-btn-danger { background: transparent; color: #f87171; border-color: rgba(239,68,68,0.35); }
+        .voice-btn-danger:hover { background: rgba(239,68,68,0.1); }
+
+        /* ===== AVAILABILITY ===== */
+        .availability-mini { border-top: 1px solid rgba(148,163,184,0.15); padding-top: 0.75rem; margin-top: 0.4rem; }
+
+        /* Yalnız ZIP + Date + Fetch sətri solğunlaşır */
+        .availability-mini-row {
+            display: flex;
+            gap: 0.4rem;
+            align-items: stretch;
+            transition: opacity 0.3s ease;
+        }        .availability-mini-row.dimmed {
+            opacity: 0.35;
+        }
+        .availability-mini-row.dimmed:hover,
+        .availability-mini-row.dimmed:focus-within {
+            opacity: 1;
+        }
+                .results-box.dimmed {
+            opacity: 0.35;
+            transition: opacity 0.3s ease;
+        }
+        .results-box.dimmed:hover,
+        .results-box.dimmed:focus-within {
+            opacity: 1;
+        }
+               .availability-mini-heading {
+            font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.11em;
+            color: #cbd5e1; font-weight: 700; margin-bottom: 0.5rem;
+            display: flex; align-items: center; gap: 0.3rem;
+        }
+        .availability-mini-row { display: flex; gap: 0.4rem; align-items: stretch; }
+        .availability-mini-row input {
+            padding: 0.5rem 0.7rem; font-size: 0.83rem;
+            text-align: center; letter-spacing: 0.1em; font-weight: 700;
+            color: #e2e8f0;
+        }
+        #availZipInput { flex: 0 0 100px; max-width: 100px; }
+        #availDateSelect { flex: 1; padding: 0.5rem 0.7rem; font-size: 0.83rem; color: #e2e8f0; }
+        .fetch-mini-btn {
+            padding: 0.5rem 0.85rem;
+            background: linear-gradient(135deg, #2563eb, #7c3aed);
+            color: white; border: none; border-radius: 9px;
+            font-size: 0.72rem; font-weight: 700; cursor: pointer;
+            white-space: nowrap; flex-shrink: 0; font-family: inherit;
+            transition: opacity 0.14s;
+        }
+        .fetch-mini-btn:hover { opacity: 0.9; transform: none; }
+        .fetch-mini-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* ===== RESULTS BOX ===== */
+        .results-box {
+            display: none; margin-top: 0.6rem;
+            background: #0a0f1c; border: 1px solid rgba(96,165,250,0.25);
+            border-radius: 12px; overflow: hidden;
+        }
+        .results-box.open { display: block; }
+        .results-header {
+            width: 100%; padding: 0.6rem 0.85rem;
+            background: rgba(96,165,250,0.08); border: none; border-radius: 0;
+            color: #60a5fa; font-size: 0.68rem; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 0.08em;
+            cursor: pointer; display: flex; justify-content: space-between;
+            align-items: center; font-family: inherit; transition: background 0.14s;
+        }
+        .results-header:hover { background: rgba(96,165,250,0.15); transform: none; }
+        .results-chevron { transition: transform 0.2s; font-size: 0.7rem; }
+        .results-box.collapsed .results-chevron { transform: rotate(-90deg); }
+        .results-body { padding: 0.7rem 0.85rem; max-height: 340px; overflow-y: auto; }
+        .results-box.collapsed .results-body { display: none; }
+
+        #timeframesContainer {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.7rem;
+        }
+        .results-column { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
+        .free-windows-header { color: #60a5fa; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.3rem; }
+        .busy-windows-header { color: #f59e0b; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.3rem; }
+        .timeframe-item {
+            background: #0f172a; border: 1px solid rgba(148,163,184,0.15);
+            border-radius: 8px; padding: 0.5rem 0.7rem;
+            display: flex; justify-content: space-between; align-items: center; gap: 0.4rem;
+        }
+        .timeframe-item .time-range { font-size: 0.76rem; color: #e2e8f0; font-weight: 500; }
+        .timeframe-item .set-btn {
+            background: #2563eb; color: white; border: none; border-radius: 7px;
+            padding: 0.3rem 0.6rem; font-size: 0.66rem; font-weight: 700;
+            cursor: pointer; transition: background 0.14s; flex-shrink: 0;
+        }
+        .timeframe-item .set-btn:hover { background: #1d4ed8; }
+        .timeframe-item.busy-item { opacity: 0.7; border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.06); cursor: default; }
+        .timeframe-item.busy-item .time-range { color: #fbbf24; font-weight: 600; }
+        .loading-row { color: #94a3b8; font-size: 0.76rem; display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0; grid-column: 1 / -1; }
+        .error-text { color: #f87171; font-size: 0.76rem; padding: 0.4rem 0; grid-column: 1 / -1; }
+        .empty-list { padding: 0.5rem; border-radius: 6px; background: #0b1120; text-align: center; color: #64748b; font-size: 0.72rem; }
+        .loading-spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-radius: 50%; border-top-color: #fff; animation: spin 1s ease-in-out infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ===== MODALS ===== */
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 50; align-items: center; justify-content: center; padding: 1rem; }
+        .modal-overlay.open { display: flex; }
+        .modal { background: #111827; border: 1px solid rgba(148,163,184,0.2); border-radius: 1.15rem; width: 100%; max-width: 500px; max-height: 80vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+        .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.1rem 0.6rem; border-bottom: 1px solid rgba(148,163,184,0.1); }
+        .modal-header h2 { margin: 0; font-size: 0.95rem; }
+        .modal-close { background: #1e293b; border: none; border-radius: 50%; width: 26px; height: 26px; color: #e2e8f0; font-size: 0.95rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .modal-close:hover { background: #374151; transform: none; }
+        .modal-body { overflow-y: auto; padding: 0.8rem 1.1rem 1rem; }
+        .history-list { display: grid; gap: 0.65rem; }
+        .history-item { border-radius: 0.85rem; background: #0f172a; border: 1px solid rgba(148, 163, 184, 0.1); padding: 0.8rem; cursor: pointer; transition: background-color 0.12s ease; position: relative; }
+        .history-item:hover { background: #1e293b; }
+        .history-item strong { display: block; margin-bottom: 0.25rem; color: #f8fafc; padding-right: 2rem; font-size: 0.85rem; }
+        .history-item small { color: #94a3b8; font-size: 0.75rem; }
+        .history-summary { white-space: pre-wrap; color: #94a3b8; font-size: 0.8rem; margin-top: 0.35rem; }
+        .history-delete-btn { position: absolute; top: 0.55rem; right: 0.55rem; background: rgba(239,68,68,0.15); border: none; border-radius: 7px; color: #ef4444; cursor: pointer; padding: 0.25rem 0.35rem; font-size: 0.75rem; line-height: 1; transition: background 0.12s; }
+        .history-delete-btn:hover { background: rgba(239,68,68,0.35); transform: none; }
+        .empty-history { padding: 1.3rem 0.8rem; border-radius: 0.9rem; background: #0b1120; text-align: center; color: #94a3b8; font-size: 0.85rem; }
+        .modal-footer { padding: 0.6rem 1.1rem; border-top: 1px solid rgba(148,163,184,0.1); display: flex; justify-content: flex-end; }
+
+        /* ===== AI CHAT ===== */
+        .ai-chat-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 9999; align-items: center; justify-content: center; padding: 1rem; }
+        .ai-chat-overlay.open { display: flex !important; }
+        .ai-chat-box { background: #111827; border: 1px solid rgba(148,163,184,0.2); border-radius: 1.2rem; width: 100%; max-width: 450px; display: flex; flex-direction: column; box-shadow: 0 25px 70px rgba(0,0,0,0.6); overflow: hidden; max-height: 90vh; }
+        .ai-chat-header { display: flex; align-items: center; gap: 0.55rem; padding: 0.85rem 1.05rem; border-bottom: 1px solid rgba(148,163,184,0.1); background: #0f172a; }
+        .ai-chat-header .ai-icon { width: 28px; height: 28px; background: linear-gradient(135deg, #2563eb, #7c3aed); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; flex-shrink: 0; }
+        .ai-chat-header-text { flex: 1; }
+        .ai-chat-header-text strong { display: block; font-size: 0.85rem; color: #f8fafc; }
+        .ai-chat-header-text span { font-size: 0.65rem; color: #64748b; }
+        .ai-chat-close { background: #1e293b; border: none; border-radius: 50%; width: 26px; height: 26px; color: #e2e8f0; font-size: 0.9rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .ai-chat-close:hover { background: #374151; transform: none; }
+        .ai-chat-messages { flex: 1; overflow-y: auto; padding: 0.85rem 1.05rem; display: flex; flex-direction: column; gap: 0.6rem; min-height: 140px; max-height: 260px; }
+        .ai-msg { max-width: 85%; padding: 0.6rem 0.8rem; border-radius: 0.85rem; font-size: 0.8rem; line-height: 1.4; }
+        .ai-msg.bot { background: #1e293b; color: #e2e8f0; border-bottom-left-radius: 3px; align-self: flex-start; }
+        .ai-msg.user { background: #2563eb; color: white; border-bottom-right-radius: 3px; align-self: flex-end; }
+        .ai-msg.loading { background: #1e293b; color: #64748b; align-self: flex-start; }
+        .ai-result-block { background: #0f172a; border: 1px solid rgba(96,165,250,0.3); border-radius: 0.85rem; padding: 0.75rem 0.85rem; align-self: flex-start; max-width: 90%; width: 90%; }
+        .ai-result-block .result-label { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.1em; color: #60a5fa; margin-bottom: 0.25rem; }
+        .ai-result-block .result-address { font-size: 0.85rem; color: #f8fafc; font-weight: 600; margin-bottom: 0.6rem; word-break: break-word; }
+        .use-address-btn { width: 100%; padding: 0.55rem 0.85rem; border-radius: 7px; border: none; background: linear-gradient(135deg, #2563eb, #7c3aed); color: white; font-size: 0.75rem; font-weight: 700; cursor: pointer; transition: opacity 0.14s; }
+        .use-address-btn:hover { opacity: 0.85; transform: none; }
+        .ai-chat-input-row { display: flex; gap: 0.35rem; padding: 0.7rem 1.05rem; border-top: 1px solid rgba(148,163,184,0.1); background: #0f172a; }
+        .ai-chat-input { flex: 1; background: #1e293b; border: 1px solid rgba(148,163,184,0.15); border-radius: 9px; color: #e2e8f0; padding: 0.55rem 0.85rem; font-size: 0.8rem; outline: none; }
+        .ai-chat-input:focus { border-color: #60a5fa; box-shadow: none; }
+        .ai-chat-send { padding: 0.55rem 0.95rem; border-radius: 9px; border: none; background: #2563eb; color: white; font-size: 0.75rem; font-weight: 700; cursor: pointer; transition: opacity 0.14s; flex-shrink: 0; }
+        .ai-chat-send:hover { opacity: 0.85; transform: none; }
+        .ai-chat-send:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        #historySearch { margin-bottom: 0.8rem; }
+
+        /* ===== IN PROGRESS ===== */
+        .in-progress-btn { position: relative; transition: all 0.2s ease; }
+        .in-progress-btn.has-items { border-color: rgba(37, 99, 235, 0.6) !important; animation: glowPulse 2.2s ease-in-out infinite; color: #60a5fa !important; }
+        @keyframes glowPulse { 0%, 100% { box-shadow: 0 0 8px rgba(37, 99, 235, 0.45), 0 0 18px rgba(37, 99, 235, 0.15); } 50% { box-shadow: 0 0 18px rgba(37, 99, 235, 0.75), 0 0 38px rgba(37, 99, 235, 0.35), 0 0 55px rgba(37, 99, 235, 0.15); } }
+        .progress-badge { position: absolute; top: -7px; right: -7px; background: #ef4444; color: #fff; font-size: 0.65rem; font-weight: 800; min-width: 20px; height: 20px; border-radius: 999px; display: flex; align-items: center; justify-content: center; padding: 0 5px; line-height: 1; box-shadow: 0 2px 8px rgba(239, 68, 68, 0.45); pointer-events: none; transition: transform 0.2s ease, opacity 0.2s ease; }
+        .progress-badge.hidden-badge { transform: scale(0.4); opacity: 0; }
+
+        .save-progress-btn { padding: 0.7rem 0.85rem; font-size: 0.75rem; border-radius: 999px; background: transparent; border: 1px solid rgba(148, 163, 184, 0.25); color: #94a3b8; font-weight: 700; cursor: pointer; transition: all 0.14s ease; display: flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+        .save-progress-btn:hover { background: #1e293b; color: #e2e8f0; border-color: #60a5fa; transform: translateY(-1px); }
+        .header-links {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+.header-links a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 7px;
+    background: transparent;
+    border: none;
+    transition: transform 0.15s ease;
+    text-decoration: none;
+}
+.header-links a:hover {
+    transform: translateY(-1px);
+
+}
+.header-links a img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    .header-links a {
+    /* ...mövcud kod... */
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+.header-links a:hover {
+    background: rgba(148, 163, 184, 0.14);
+    transform: translateY(-1px);
+}
+}
+.quick-save-btn {
+    padding: 0.65rem 1.2rem;
+    font-size: 0.9rem;
+    font-weight: 700;
+    border-radius: 999px;
+    background: #2563eb;
+    color: white;
+    border: none;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+.quick-save-btn:hover {
+    background: #2563eb;
+    transform: translateY(-1px);
+}
+        /* ===== RUN BUTTON — BLUE GLOW ===== */
+        .run-glow-btn {
+            padding: 0.75rem 1.3rem;
+            background: linear-gradient(135deg, #2563eb, #3b82f6);
+            color: white;
+            border: none;
+            border-radius: 999px;
+            font-weight: 800;
+            font-size: 0.85rem;
+            letter-spacing: 0.08em;
+            cursor: pointer;
+            font-family: inherit;
+            animation: runPulse 2.2s ease-in-out infinite;
+            transition: transform 0.14s ease;
+        }
+        .run-glow-btn:hover { transform: translateY(-2px); }
+        .run-glow-btn:disabled { opacity: 0.5; cursor: not-allowed; animation: none; }
+        @keyframes runPulse {
+            0%,100% { box-shadow: 0 0 10px rgba(37,99,235,0.5), 0 0 22px rgba(37,99,235,0.25); }
+            50%     { box-shadow: 0 0 22px rgba(37,99,235,0.85), 0 0 45px rgba(37,99,235,0.45), 0 0 65px rgba(59,130,246,0.25); }
+        }
+    </style>
+</head>
+<body>
+<div class="app-shell">
+    <header>
+        <div>
+            <h1>Welcome Nate ! 🎸</h1>
+            <p>let's make some appointments :3</p>
+        </div>
+        <div class="header-links">
+    <a href="https://www.google.com/maps" target="_blank" rel="noopener" title="Google Maps">
+        <img src="maps.jpg" alt="Maps">
+    </a>
+    <a href="https://saas.solutionappliancesrepair.com/orders" target="_blank" rel="noopener" title="SaaS">
+        <img src="mylogo.jpg" alt="SaaS">
+    </a>
+    <a href="https://pro.housecallpro.com/app/calendar_new" target="_blank" rel="noopener" title="Housecall Pro">
+        <img src="housecall.jpg" alt="Housecall">
+    </a>
+</div>
+    </header>
+    <main>
+        <section class="panel">
+            <div class="grid-2">
+
+                <!-- ===== BOX 1: LEFT ===== -->
+                <div class="column-left section-box" id="leftBox">
+
+                    <!-- First + Last -->
+                    <div class="field">
+                        <div class="input-row">
+                            <button type="button" class="copy-field-btn" id="copyFirstNameBtn">First</button>
+                            <button type="button" class="copy-field-btn" id="copyLastNameBtn">Last</button>
+                            <input id="firstName" placeholder="First name" data-next="lastName">
+                            <input id="lastName" placeholder="Last name" data-next="phoneInput">
+                        </div>
+                    </div>
+
+                    <!-- Phone -->
+                    <div class="field">
+                        <div class="input-row">
+                            <button type="button" class="copy-field-btn" id="copyPhoneBtn">Copy</button>
+                            <input id="phoneInput" type="text" placeholder="Type your number" data-next="address">
+                        </div>
+                    </div>
+
+                    <!-- Address -->
+                    <div class="field">
+                        <div class="address-wrapper">
+                            <button type="button" class="copy-field-btn" id="copyAddressBtn">Copy</button>
+                            <input id="address" placeholder="Full address" data-next="deviceProblem">
+                            <button type="button" class="address-ai-btn" id="openAiChatBtn" title="AI address helper">✦</button>
+                        </div>
+                    </div>
+
+                    <!-- Issue Description -->
+                    <div class="field">
+                        <label>Issue Description</label>
+                        <textarea id="deviceProblem" placeholder="Describe the issue" rows="3"></textarea>
+                    </div>
+
+                    <!-- Toggles -->
+                    <div class="toggle-buttons-row">
+                        <label class="internal-note-toggle" for="internalNoteToggle">
+                            <span class="toggle-switch">
+                                <input type="checkbox" id="internalNoteToggle">
+                                <span class="toggle-track"></span>
+                                <span class="toggle-knob"></span>
+                            </span>
+                            <span class="internal-note-label">internal note</span>
+                        </label>
+                        <label class="internal-note-toggle" for="modelToggle">
+                            <span class="toggle-switch">
+                                <input type="checkbox" id="modelToggle">
+                                <span class="toggle-track"></span>
+                                <span class="toggle-knob"></span>
+                            </span>
+                            <span class="internal-note-label">model number</span>
+                        </label>
+                        <label class="internal-note-toggle" for="emailToggle">
+                            <span class="toggle-switch">
+                                <input type="checkbox" id="emailToggle">
+                                <span class="toggle-track"></span>
+                                <span class="toggle-knob"></span>
+                            </span>
+                            <span class="internal-note-label">email</span>
+                        </label>
+                    </div>
+
+                    <!-- Conditional fields -->
+                    <div class="internal-note-field" id="internalNoteField">
+                        <div class="input-row">
+                            <button type="button" class="copy-field-btn" style="min-width:4.5rem;padding:0.7rem 0.8rem;" id="copyNoteBtn">Copy</button>
+                            <textarea id="note" placeholder="Add an internal note"></textarea>
+                        </div>
+                        <div class="note-quick-actions">
+                            <button type="button" class="quick-action-btn" id="callBeforeBtn">Call before arrival</button>
+                        </div>
+                    </div>
+
+                    <div class="internal-note-field" id="modelField">
+                        <div class="input-row">
+                            <button type="button" class="copy-field-btn" style="min-width:4.5rem;padding:0.7rem 0.8rem;" id="copyModelBtn">Copy</button>
+                            <input type="text" id="modelNumber" placeholder="Model number" />
+                        </div>
+                    </div>
+
+                    <div class="internal-note-field" id="emailField">
+                        <div class="input-row">
+                            <button type="button" class="copy-field-btn" style="min-width:4.5rem;padding:0.7rem 0.8rem;" id="copyEmailBtn">Copy</button>
+                            <input type="text" id="emailInput" placeholder="Email address" />
+                        </div>
+                    </div>
+
+                    <!-- Service Type + Cost -->
+                    <div class="field" style="margin-top: 0.3rem;">
+                        <div class="service-cost-row">
+                            <select id="serviceType">
+                                <option value="Residentails Services">Residentails Services</option>
+                                <option value="Commercial Services">Commercial Services</option>
+                            </select>
+                            <input type="number" id="sc" value="99" min="9" max="500" step="20">
+                        </div>
+                        <span id="scPreview" style="display:none;">99</span>
+                    </div>
+
+                                       <!-- Voice (bottom) -->
+                    <button id="voicePanelToggle" class="voice-toggle-btn">🎙️ Voice Input</button>
+                    <div id="voicePanel" class="voice-inline-panel">
+                        <div id="voiceTranscript" class="voice-transcript">Live transcript will appear here...</div>
+                        <div class="voice-controls">
+                            <button id="voiceStartBtn" class="voice-btn voice-btn-primary">🎤 Start</button>
+                            <button id="voiceApplyBtn" class="voice-btn voice-btn-success">✓ Apply</button>
+                            <button id="voiceClearBtn" class="voice-btn voice-btn-danger">🗑️ Clear</button>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- ===== BOX 2: RIGHT ===== -->
+                <div class="column-right section-box" id="rightBox">
+
+                    <!-- Day / Date -->
+                    <div class="field">
+                        <label>Day / Date <span id="selectedDayDate" style="float:right; color:#e2e8f0; font-weight:600;"></span></label>
+                        <select id="daySelect">
+                            <option value="Today" selected>Today</option>
+                            <option value="Tomorrow">Tomorrow</option>
+                            <option value="Monday">Monday</option>
+                            <option value="Tuesday">Tuesday</option>
+                            <option value="Wednesday">Wednesday</option>
+                            <option value="Thursday">Thursday</option>
+                            <option value="Friday">Friday</option>
+                            <option value="Saturday">Saturday</option>
+                            <option value="Sunday">Sunday</option>
+                        </select>
+                    </div>
+
+                    <!-- Time -->
+                    <div class="row">
+                        <div class="field"><select id="startTime"></select></div>
+                        <div class="field"><select id="endTime"></select></div>
+                    </div>
+
+                    <!-- Tech -->
+                    <div class="field">
+                        <label>Tech</label>
+                        <select id="techSelect">
+                            <option value="">None selected</option>
+                            <option value="Emin">Emin</option>
+                            <option value="Fateh">Tony</option>
+                            <option value="Fuad">Frank</option>
+                            <option value="Gudrat">Gudrat</option>
+                            <option value="Sharif">Sharif</option>
+                        </select>
+                    </div>
+
+                    <!-- Availability -->
+                    <div class="availability-mini">
+                        <div class="availability-mini-heading">let's find it</div>
+                        <div class="availability-mini-row">
+                            <input type="text" id="availZipInput" maxlength="5" inputmode="numeric">
+                            <select id="availDateSelect">
+                                <option value="Today" selected>Today</option>
+                                <option value="Tomorrow">Tomorrow</option>
+                                <option value="Monday">Monday</option>
+                                <option value="Tuesday">Tuesday</option>
+                                <option value="Wednesday">Wednesday</option>
+                                <option value="Thursday">Thursday</option>
+                                <option value="Friday">Friday</option>
+                                <option value="Saturday">Saturday</option>
+                                <option value="Sunday">Sunday</option>
+                            </select>
+                            <button id="availFetchBtn" class="fetch-mini-btn">🔍 Fetch</button>
+                        </div>
+                    </div>
+
+                    <!-- Results box -->
+                    <div class="results-box" id="resultsBox">
+                        <button type="button" class="results-header" id="resultsHeader">
+                            <span id="resultsLabel">📋 Availability Results</span>
+                            <span class="results-chevron">▼</span>
+                        </button>
+                        <div class="results-body" id="resultsBody">
+                            <div id="timeframesContainer"></div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- ===== BOX 3: BOTTOM ACTIONS ===== -->
+            <div class="section-box" style="padding: 0.8rem;">
+                <div class="button-row">
+                    <button class="primary" id="copyAllBtn">Copy all</button>
+                    <button class="quick-save-btn" id="quickSaveBtn">Save</button>
+                    <button class="secondary" id="historyBtn">History</button>
+                    <button class="ghost" id="clearBtn">Clear & Save</button>
+                    <button class="danger-ghost" id="clearOnlyBtn">Clear</button>
+                    <button class="ghost in-progress-btn" id="inProgressBtn">
+                        In Progress
+                        <span class="progress-badge hidden-badge" id="progressBadge">0</span>
+                    </button>
+                    <button class="save-progress-btn" id="saveToProgressBtn" title="Save current to In Progress">
+                        <span style="font-size:1.1rem;">+</span> Save
+                    </button>
+                    <button class="run-glow-btn" id="runBtn">▶ RUN <span style="opacity:0.7; font-size:0.68rem; font-weight:600; letter-spacing:0;"></span></button>
+                </div>
+            </div>
+
+        </section>
+    </main>
+</div>
+
+<!-- History Modal -->
+<div class="modal-overlay" id="historyModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2>saved notes</h2>
+            <button class="modal-close" id="modalCloseBtn">✕</button>
+        </div>
+        <div class="modal-body">
+            <input type="text" id="historySearch" placeholder="Search by name..." style="margin-bottom:0.8rem; width:100%;" />
+            <div id="historyList" class="history-list"><div class="empty-history">Loading notes…</div></div>
+        </div>
+        <div class="modal-footer">
+            <button class="secondary" id="clearAllHistoryBtn">clear all history</button>
+        </div>
+    </div>
+</div>
+
+<!-- In Progress Modal -->
+<div class="modal-overlay" id="inProgressModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2>📋 In Progress</h2>
+            <button class="modal-close" id="inProgressModalCloseBtn">✕</button>
+        </div>
+        <div class="modal-body">
+            <div id="inProgressModalList" class="history-list">
+                <div class="empty-history">No appointments in progress</div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="secondary" id="clearAllInProgressBtn">clear all in progress</button>
+        </div>
+    </div>
+</div>
+
+<!-- AI Address Chat Popup -->
+<div class="ai-chat-overlay" id="aiChatOverlay">
+    <div class="ai-chat-box">
+        <div class="ai-chat-header">
+            <div class="ai-icon">✦</div>
+            <div class="ai-chat-header-text">
+                <strong>Slave Ai</strong>
+                <span>type an address</span>
+            </div>
+            <button class="ai-chat-close" id="aiChatClose">✕</button>
+        </div>
+        <div class="ai-chat-messages" id="aiChatMessages"></div>
+        <div class="ai-chat-input-row">
+            <input class="ai-chat-input" id="aiChatInput" placeholder="let's do it man" />
+            <button class="ai-chat-send" id="aiChatSend">Send</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+        // Safe event binding — skips null elements
+    function on(id, event, handler) {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener(event, handler);
+        else console.warn('[missing]', id);
+    }
+(function() {
+    const STORAGE_KEY = 'serviceHistory';
+    const IN_PROGRESS_KEY = 'inProgressAppointments';
+
+    function getHistoryFromStorage() {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch (e) { return []; }
+    }
+    function saveHistoryToStorage(arr) { localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); }
+
+    function getInProgressFromStorage() {
+        try { return JSON.parse(localStorage.getItem(IN_PROGRESS_KEY)) || []; } catch (e) { return []; }
+    }
+    function saveInProgressToStorage(arr) { localStorage.setItem(IN_PROGRESS_KEY, JSON.stringify(arr)); }
+
+    const GEMINI_API_KEY = 'AIzaSyC0_woL47ix2pQECrfktVkBx31pmtTkJoQ';
+    const GROQ_API_KEY = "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";
+
+    const ui = {
+        techSelect: document.getElementById('techSelect'),
+        firstName: document.getElementById('firstName'),
+        lastName: document.getElementById('lastName'),
+        deviceProblem: document.getElementById('deviceProblem'),
+        phoneInput: document.getElementById('phoneInput'),
+        address: document.getElementById('address'),
+        note: document.getElementById('note'),
+        daySelect: document.getElementById('daySelect'),
+        startTime: document.getElementById('startTime'),
+        endTime: document.getElementById('endTime'),
+        sc: document.getElementById('sc'),
+        scPreview: document.getElementById('scPreview'),
+        historyList: document.getElementById('historyList'),
+        toast: document.getElementById('toast'),
+        selectedDayDate: document.getElementById('selectedDayDate'),
+        serviceType: document.getElementById('serviceType'),
+        modelNumber: document.getElementById('modelNumber'),
+        emailInput: document.getElementById('emailInput')
+    };
+
+    const historySearch = document.getElementById('historySearch');
+    const inProgressBtn = document.getElementById('inProgressBtn');
+    const progressBadge = document.getElementById('progressBadge');
+    const saveToProgressBtn = document.getElementById('saveToProgressBtn');
+    const inProgressModal = document.getElementById('inProgressModal');
+    const inProgressModalList = document.getElementById('inProgressModalList');
+    const inProgressModalCloseBtn = document.getElementById('inProgressModalCloseBtn');
+    const clearAllInProgressBtn = document.getElementById('clearAllInProgressBtn');
+    const leftBox = document.getElementById('leftBox');
+    const rightBox = document.getElementById('rightBox');
+
+    const techToSeleniumMap = {
+        'Fuad':   'Frank',
+        'Fateh':  'Tony',
+        'Gudrat': 'Gudrat',
+        'Emin':   'Emin',
+        'Sharif': 'Sharif'
+    };
+
+    function getTechForSelenium() {
+        const internalName = ui.techSelect.value;
+        return techToSeleniumMap[internalName] || internalName;
+    }
+
+    // ====== Filled-state detection ======
+        function updateLeftBoxState() {
+        const f = ui.firstName.value.trim();
+        const l = ui.lastName.value.trim();
+        const p = ui.phoneInput.value.trim();
+        const a = ui.address.value.trim();
+        const d = ui.deviceProblem.value.trim();
+        const s = ui.sc.value.trim();
+
+        // Phone: yalnız rəqəmləri say (mötərizə, tire və s. nəzərə almasın)
+        const phoneDigits = p.replace(/\D/g, '');
+
+        // Bütün şərtlər ödənməlidir:
+        const ok =
+            f.length >= 3 &&          // First name ən azı 3 hərf
+            l.length >= 1 &&          // Last name ən azı 1 hərf
+            phoneDigits.length === 10 &&  // Telefon tam 10 rəqəm
+            a.length > 0 &&           // Address boş olmamalı
+            d.length >= 5 &&          // Device problem ən azı 5 hərf
+            s.length > 0;             // SC boş olmamalı
+
+        if (ok) leftBox.classList.add('filled');
+        else leftBox.classList.remove('filled');
+    }
+        function updateRightBoxState() {
+        const day = ui.daySelect.value;
+        const start = ui.startTime.value;
+        const end = ui.endTime.value;
+        const tech = ui.techSelect.value;
+
+        // Default vəziyyət: Today + 9:00 AM - 12:00 PM → işıq yanmasın
+        const isDefaultTime = (day === 'Today' && start === '9:00 AM' && end === '12:00 PM');
+
+        // Tech seçilib VƏ default vaxt deyilsə → mavi işıq yansın
+        const ok = tech && !isDefaultTime && start && end;
+
+        if (ok) rightBox.classList.add('filled');
+        else rightBox.classList.remove('filled');
+    }
+
+        [ui.firstName, ui.lastName, ui.phoneInput, ui.address, ui.deviceProblem, ui.sc].forEach(el => {
+        el.addEventListener('input', updateLeftBoxState);
+    });
+    [ui.daySelect, ui.startTime, ui.endTime, ui.techSelect].forEach(el => {
+        el.addEventListener('change', updateRightBoxState);
+    });
+
+    // TIME DROPDOWNS
+    const times = [];
+    for (let h = 8; h <= 20; h++) {
+        const hour = h > 12 ? h - 12 : h;
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        times.push(`${hour}:00 ${ampm}`);
+    }
+    times.forEach(t => {
+        ui.startTime.appendChild(new Option(t, t));
+        ui.endTime.appendChild(new Option(t, t));
+    });
+    ui.startTime.value = '9:00 AM';
+    ui.endTime.value = '12:00 PM';
+    updateEndTimeBasedOnStart();
+
+    function updateEndTimeBasedOnStart() {
+        const startIndex = ui.startTime.selectedIndex;
+        if (startIndex === -1) return;
+        const newIndex = Math.min(startIndex + 3, times.length - 1);
+        ui.endTime.selectedIndex = newIndex;
+    }
+    ui.startTime.addEventListener('change', updateEndTimeBasedOnStart);
+
+    ui.serviceType.addEventListener('change', () => {
+        ui.sc.value = (ui.serviceType.value === 'Commercial Services') ? 129 : 99;
+        updateScPreview();
+    });
+
+    ui.techSelect.addEventListener('change', () => {
+        if (ui.techSelect.value === 'Sharif') {
+            showToast('⚠️ Sharif is on West Coast time. Make sure you chose the right timeframe!');
+        }
+    });
+
+    const internalNoteToggle = document.getElementById('internalNoteToggle');
+    const internalNoteField = document.getElementById('internalNoteField');
+    internalNoteToggle.addEventListener('change', () => {
+        internalNoteField.classList.toggle('visible', internalNoteToggle.checked);
+    });
+    document.getElementById('callBeforeBtn').addEventListener('click', () => {
+        const text = 'Call before arrival';
+        ui.note.value = ui.note.value.trim() ? ui.note.value + '\n' + text : text;
+        showToast('Added to note');
+    });
+
+    const modelToggle = document.getElementById('modelToggle');
+    const modelField = document.getElementById('modelField');
+    modelToggle.addEventListener('change', () => {
+        modelField.classList.toggle('visible', modelToggle.checked);
+    });
+    document.getElementById('copyModelBtn').addEventListener('click', () => {
+        copyText(ui.modelNumber.value, 'Model number');
+    });
+
+    const emailToggle = document.getElementById('emailToggle');
+    const emailField = document.getElementById('emailField');
+    emailToggle.addEventListener('change', () => {
+        emailField.classList.toggle('visible', emailToggle.checked);
+    });
+    document.getElementById('copyEmailBtn').addEventListener('click', () => {
+        copyText(ui.emailInput.value, 'Email');
+    });
+
+    document.querySelectorAll('input[data-next]').forEach(input => {
+        input.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const next = document.getElementById(input.dataset.next);
+                if (next) next.focus();
+            }
+        });
+    });
+
+    function showToast(msg) {
+        ui.toast.textContent = msg;
+        ui.toast.classList.add('show');
+        clearTimeout(window.toastTimer);
+        window.toastTimer = setTimeout(() => ui.toast.classList.remove('show'), 1600);
+    }
+
+    function copyText(value, label) {
+        const text = String(value || '').trim();
+        if (!text) { showToast(`${label} is empty`); return; }
+        navigator.clipboard.writeText(text).then(() => showToast(`Copied ${label}`)).catch(() => {
+            const ta = document.createElement('textarea');
+            ta.value = text; document.body.appendChild(ta); ta.select();
+            document.execCommand('copy'); document.body.removeChild(ta);
+            showToast(`Copied ${label}`);
+        });
+    }
+
+    function copyNamePart(part) {
+        if (part === 'first') copyText(ui.firstName.value.trim(), 'First name');
+        else copyText(ui.lastName.value.trim(), 'Last name');
+    }
+
+    function getPhoneNumber() { return ui.phoneInput.value.trim(); }
+
+    // DATE
+    function formatDateMDY(date) {
+        let d = new Date(date),
+            m = '' + (d.getMonth() + 1),
+            day = '' + d.getDate(),
+            y = d.getFullYear();
+        if (m.length < 2) m = '0' + m;
+        if (day.length < 2) day = '0' + day;
+        return [m, day, y].join('/');
+    }
+
+    function getTargetWeekDay(targetDayIndex) {
+        const today = new Date();
+        const currentDayIndex = today.getDay();
+        let curWeek = currentDayIndex === 0 ? 7 : currentDayIndex;
+        let tgtWeek = targetDayIndex === 0 ? 7 : targetDayIndex;
+        let diff = tgtWeek - curWeek;
+        let targetDate = new Date(today);
+        targetDate.setDate(today.getDate() + diff);
+        const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        if (targetDate < todayStart) targetDate.setDate(targetDate.getDate() + 7);
+        return formatDateMDY(targetDate);
+    }
+
+    function updateSelectedDateDisplay() {
+        const opt = ui.daySelect.options[ui.daySelect.selectedIndex];
+        ui.selectedDayDate.textContent = opt.getAttribute('data-date') || '';
+    }
+
+    function initializeDropdownDates() {
+        const sel = ui.daySelect;
+        const today = new Date();
+        const tomorrow = new Date();
+        tomorrow.setDate(today.getDate() + 1);
+        const todayStr = formatDateMDY(today);
+        const tomorrowStr = formatDateMDY(tomorrow);
+        sel.querySelector('option[value="Today"]')?.setAttribute('data-date', todayStr);
+        sel.querySelector('option[value="Tomorrow"]')?.setAttribute('data-date', tomorrowStr);
+        const map = { Monday:1, Tuesday:2, Wednesday:3, Thursday:4, Friday:5, Saturday:6, Sunday:0 };
+        for (const [name, idx] of Object.entries(map)) {
+            const opt = sel.querySelector(`option[value="${name}"]`);
+            if (opt) opt.setAttribute('data-date', getTargetWeekDay(idx));
+        }
+        updateSelectedDateDisplay();
+    }
+    ui.daySelect.addEventListener('change', updateSelectedDateDisplay);
+    initializeDropdownDates();
+
+    function buildText() {
+        const lines = [];
+        if (ui.techSelect.value) lines.push(`@${ui.techSelect.value}`);
+        lines.push(`Full name: ${ui.firstName.value.trim()} ${ui.lastName.value.trim()}`);
+        lines.push(`Device/problem: ${ui.deviceProblem.value.trim()}`);
+        const phone = getPhoneNumber();
+        if (phone) lines.push(`Phone: ${phone}`);
+        lines.push(`Address: ${ui.address.value.trim()}`);
+        if (ui.modelNumber.value.trim()) lines.push(`Model: ${ui.modelNumber.value.trim()}`);
+        lines.push(`Time: ${ui.daySelect.value}, ${ui.startTime.value} to ${ui.endTime.value}`);
+        lines.push(`sc: ${ui.sc.value}$`);
+        if (ui.note.value.trim()) lines.push(`Note: ${ui.note.value.trim()}`);
+        return lines.join('\n');
+    }
+
+    function getEntryPayload() {
+        const opt = ui.daySelect.options[ui.daySelect.selectedIndex];
+        const dayDisplay = opt.getAttribute('data-date') || ui.daySelect.value;
+        return {
+            fullName: `${ui.firstName.value.trim()} ${ui.lastName.value.trim()}`.trim(),
+            deviceProblem: ui.deviceProblem.value.trim(),
+            phone: getPhoneNumber(),
+            address: ui.address.value.trim(),
+            modelNumber: ui.modelNumber.value.trim(),
+            email: ui.emailInput.value.trim(),
+            day: dayDisplay,
+            startTime: ui.startTime.value,
+            endTime: ui.endTime.value,
+            sc: ui.sc.value,
+            tech: ui.techSelect.value,
+            note: ui.note.value.trim(),
+            summary: buildText()
+        };
+    }
+
+    function updateScPreview() { ui.scPreview.textContent = ui.sc.value || '99'; }
+    ui.sc.addEventListener('input', updateScPreview);
+    updateScPreview();
+
+    let currentHistory = [];
+
+    function applyHistoryFilter() {
+        const searchTerm = historySearch.value.trim().toLowerCase();
+        const sorted = currentHistory.slice().reverse();
+        const filtered = searchTerm
+            ? sorted.filter(item => item.fullName.toLowerCase().includes(searchTerm))
+            : sorted;
+        renderHistoryList(filtered);
+    }
+
+    function renderHistoryList(history) {
+        if (!history.length) {
+            ui.historyList.innerHTML = '<div class="empty-history">No saved notes yet.</div>';
+            return;
+        }
+        ui.historyList.innerHTML = history.map(item => `
+            <div class="history-item" data-id="${item.id}">
+                <button class="history-delete-btn" data-delete-id="${item.id}">🗑</button>
+                <strong>${escapeHtml(item.fullName)}</strong>
+                <small>${escapeHtml(item.timestamp)}</small>
+                <div class="history-summary">${escapeHtml(item.summary)}</div>
+            </div>
+        `).join('');
+
+        document.querySelectorAll('.history-item').forEach(el => {
+            el.addEventListener('click', (e) => {
+                if (e.target.closest('.history-delete-btn')) return;
+                const id = el.dataset.id;
+                const item = history.find(en => String(en.id) === id);
+                if (!item) return;
+                restoreItemToForm(item);
+                closeModal();
+                showToast('Details restored');
+            });
+        });
+
+        document.querySelectorAll('.history-delete-btn').forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                const id = btn.dataset.deleteId;
+                let arr = getHistoryFromStorage();
+                arr = arr.filter(en => String(en.id) !== id);
+                saveHistoryToStorage(arr);
+                currentHistory = getHistoryFromStorage();
+                applyHistoryFilter();
+                showToast('Note deleted');
+            });
+        });
+    }
+
+    function escapeHtml(text) { return String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    function loadHistory() {
+        currentHistory = getHistoryFromStorage();
+        applyHistoryFilter();
+    }
+
+    historySearch.addEventListener('input', () => { applyHistoryFilter(); });
+
+    async function saveNote() {
+        const payload = getEntryPayload();
+        if (!payload.fullName) { showToast('Enter full name first'); return false; }
+        if (!payload.address) { showToast('Enter address'); return false; }
+
+        const existing = getHistoryFromStorage();
+        const duplicate = existing.some(item =>
+            item.fullName.toLowerCase() === payload.fullName.toLowerCase() ||
+            (payload.phone && item.phone === payload.phone)
+        );
+        if (duplicate) {
+            showToast('An appointment with this name or phone already exists');
+            return false;
+        }
+
+        try {
+            const arr = getHistoryFromStorage();
+            payload.id = Date.now().toString(36) + Math.random().toString(36).substr(2,5);
+            payload.timestamp = new Date().toLocaleString('en-US', { dateStyle:'medium', timeStyle:'short' });
+            arr.push(payload);
+            saveHistoryToStorage(arr);
+            currentHistory = getHistoryFromStorage();
+            applyHistoryFilter();
+            return true;
+        } catch (err) { showToast('Save failed'); return false; }
+    }
+
+    function clearFields() {
+        ui.techSelect.value = '';
+        ui.firstName.value = '';
+        ui.lastName.value = '';
+        ui.deviceProblem.value = '';
+        ui.phoneInput.value = '';
+        ui.address.value = '';
+        ui.note.value = '';
+        ui.modelNumber.value = '';
+        ui.emailInput.value = '';
+        ui.daySelect.value = 'Today';
+        ui.startTime.value = '9:00 AM';
+        updateEndTimeBasedOnStart();
+        ui.sc.value = '99';
+        ui.serviceType.value = 'Residentails Services';
+        internalNoteToggle.checked = false;
+        internalNoteField.classList.remove('visible');
+        modelToggle.checked = false;
+        modelField.classList.remove('visible');
+        emailToggle.checked = false;
+        emailField.classList.remove('visible');
+        updateScPreview();
+        updateSelectedDateDisplay();
+        updateLeftBoxState();
+        updateRightBoxState();
+    }
+
+    async function clearAndSave() {
+        if (!(await saveNote())) return;
+        clearFields();
+        showToast('Saved & cleared');
+    }
+
+    async function copyAll() {
+        const text = buildText();
+        if (!text.trim()) { showToast('Nothing to copy'); return; }
+        navigator.clipboard.writeText(text).then(() => showToast('Copied all details')).catch(() => {
+            const ta = document.createElement('textarea');
+            ta.value = text; document.body.appendChild(ta); ta.select();
+            document.execCommand('copy'); document.body.removeChild(ta);
+            showToast('Copied to clipboard');
+        });
+    }
+
+    async function quickSaveOnly() {
+        if (!(await saveNote())) return;
+        showToast('Saved to history');
+    }
+
+    function restoreItemToForm(item) {
+        const parts = (item.fullName || '').split(' ');
+        ui.firstName.value = parts[0] || '';
+        ui.lastName.value = parts.slice(1).join(' ') || '';
+        ui.deviceProblem.value = item.deviceProblem || '';
+        ui.phoneInput.value = item.phone || '';
+        ui.address.value = item.address || '';
+        ui.modelNumber.value = item.modelNumber || '';
+        ui.emailInput.value = item.email || '';
+        const dayRestore = item.day || 'Today';
+        const opt = Array.from(ui.daySelect.options).find(o => o.getAttribute('data-date') === dayRestore || o.value === dayRestore);
+        ui.daySelect.value = opt ? opt.value : 'Today';
+        ui.startTime.value = item.startTime || '9:00 AM';
+        ui.endTime.value = item.endTime || '12:00 PM';
+        ui.sc.value = item.sc || '99';
+        ui.techSelect.value = item.tech || '';
+        ui.note.value = item.note || '';
+        updateScPreview();
+        updateSelectedDateDisplay();
+        updateLeftBoxState();
+        updateRightBoxState();
+    }
+
+    // IN-PROGRESS
+    function updateInProgressBadge() {
+        const items = getInProgressFromStorage();
+        const count = items.length;
+        progressBadge.textContent = count;
+        if (count > 0) {
+            progressBadge.classList.remove('hidden-badge');
+            inProgressBtn.classList.add('has-items');
+        } else {
+            progressBadge.classList.add('hidden-badge');
+            inProgressBtn.classList.remove('has-items');
+        }
+    }
+
+    function renderInProgressModalList() {
+        const items = getInProgressFromStorage();
+        if (!items.length) {
+            inProgressModalList.innerHTML = '<div class="empty-history">No appointments in progress</div>';
+            return;
+        }
+        const sorted = items.slice().reverse();
+        inProgressModalList.innerHTML = sorted.map(item => {
+            const dayInfo = item.day ? `<div>📅 ${escapeHtml(item.day)} | 🕒 ${escapeHtml(item.startTime)} - ${escapeHtml(item.endTime)}</div>` : '';
+            const addressInfo = item.address ? `<div>📍 ${escapeHtml(item.address)}</div>` : '';
+            return `
+            <div class="history-item" data-id="${item.id}">
+                <button class="history-delete-btn" data-delete-id="${item.id}">🗑</button>
+                <strong>${escapeHtml(item.fullName || 'Unnamed')}</strong>
+                <small>${escapeHtml(item.timestamp || '')}</small>
+                ${dayInfo}
+                ${addressInfo}
+            </div>
+            `;
+        }).join('');
+
+        inProgressModalList.querySelectorAll('.history-item').forEach(el => {
+            el.addEventListener('click', (e) => {
+                if (e.target.closest('.history-delete-btn')) return;
+                const id = el.dataset.id;
+                const allItems = getInProgressFromStorage();
+                const found = allItems.find(en => String(en.id) === id);
+                if (!found) return;
+                restoreItemToForm(found);
+                const updated = allItems.filter(en => String(en.id) !== id);
+                saveInProgressToStorage(updated);
+                updateInProgressBadge();
+                renderInProgressModalList();
+                closeInProgressModal();
+                showToast('Restored from In Progress');
+            });
+        });
+
+        inProgressModalList.querySelectorAll('.history-delete-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const id = btn.dataset.deleteId;
+                let allItems = getInProgressFromStorage();
+                allItems = allItems.filter(en => String(en.id) !== id);
+                saveInProgressToStorage(allItems);
+                updateInProgressBadge();
+                renderInProgressModalList();
+                showToast('Removed from In Progress');
+            });
+        });
+    }
+
+    function openInProgressModal() { renderInProgressModalList(); inProgressModal.classList.add('open'); }
+    function closeInProgressModal() { inProgressModal.classList.remove('open'); }
+
+    function saveCurrentToInProgress() {
+        const payload = getEntryPayload();
+        if (!payload.fullName && !payload.address && !payload.phone) {
+            showToast('Nothing to save — form is empty');
+            return;
+        }
+        const items = getInProgressFromStorage();
+        payload.id = Date.now().toString(36) + Math.random().toString(36).substr(2,5);
+        payload.timestamp = new Date().toLocaleString('en-US', { dateStyle:'medium', timeStyle:'short' });
+        items.push(payload);
+        saveInProgressToStorage(items);
+        clearFields();
+        updateInProgressBadge();
+        showToast('Saved to In Progress & form cleared');
+    }
+
+    function clearAllInProgress() {
+        if (confirm('Clear all in-progress appointments?')) {
+            saveInProgressToStorage([]);
+            updateInProgressBadge();
+            renderInProgressModalList();
+            showToast('All in-progress cleared');
+        }
+    }
+
+    inProgressBtn.addEventListener('click', openInProgressModal);
+    saveToProgressBtn.addEventListener('click', saveCurrentToInProgress);
+    inProgressModalCloseBtn.addEventListener('click', closeInProgressModal);
+    inProgressModal.addEventListener('click', (e) => { if (e.target === inProgressModal) closeInProgressModal(); });
+    clearAllInProgressBtn.addEventListener('click', clearAllInProgress);
+
+    updateInProgressBadge();
+
+    // HISTORY MODAL
+    const historyModal = document.getElementById('historyModal');
+    function openModal() { historySearch.value = ''; applyHistoryFilter(); historyModal.classList.add('open'); }
+    function closeModal() { historyModal.classList.remove('open'); }
+    historyModal.addEventListener('click', e => { if (e.target === historyModal) closeModal(); });
+
+    document.getElementById('historyBtn').addEventListener('click', () => { loadHistory(); openModal(); });
+    document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+    document.getElementById('clearAllHistoryBtn').addEventListener('click', async () => {
+        if (confirm('Clear all saved notes?')) {
+            saveHistoryToStorage([]);
+            currentHistory = [];
+            applyHistoryFilter();
+            showToast('History cleared');
+        }
+    });
+    document.getElementById('clearBtn').addEventListener('click', clearAndSave);
+    document.getElementById('copyAllBtn').addEventListener('click', copyAll);
+    document.getElementById('quickSaveBtn').addEventListener('click', quickSaveOnly);
+    document.getElementById('copyFirstNameBtn').addEventListener('click', () => copyNamePart('first'));
+    document.getElementById('copyLastNameBtn').addEventListener('click', () => copyNamePart('last'));
+    document.getElementById('copyPhoneBtn').addEventListener('click', () => copyText(getPhoneNumber(), 'Phone'));
+    document.getElementById('copyAddressBtn').addEventListener('click', () => copyText(ui.address.value, 'Address'));
+    document.getElementById('copyNoteBtn').addEventListener('click', () => copyText(ui.note.value, 'Note'));
+
+    document.getElementById('clearOnlyBtn').addEventListener('click', () => {
+        clearFields();
+        showToast('Cleared');
+    });
+
+    document.getElementById('runBtn').addEventListener('click', async () => {
+        const btn = document.getElementById('runBtn');
+        btn.disabled = true;
+        try {
+            const res = await fetch('http://127.0.0.1:5000/run', { method: 'POST' });
+            const data = await res.json().catch(() => null);
+            if (!res.ok || !data) {
+                showToast('Selenium launcher returned an error');
+            } else if (data.status === 'started') {
+                showToast('Selenium started');
+            } else if (data.status === 'already_running') {
+                showToast('Selenium is already running');
+            } else {
+                showToast(data.message || 'Selenium launcher response unknown');
+            }
+        } catch (err) {
+            showToast('Selenium launcher is not running');
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    // ===== CTRL+B → RUN =====
+    document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'b' || e.key === 'B')) {
+            e.preventDefault();
+            const runBtn = document.getElementById('runBtn');
+            if (runBtn && !runBtn.disabled) runBtn.click();
+        }
+    });
+
+    // AI ADDRESS CHAT
+    const aiChatOverlay = document.getElementById('aiChatOverlay');
+    const aiChatMessages = document.getElementById('aiChatMessages');
+    const aiChatInput = document.getElementById('aiChatInput');
+    const aiChatSend = document.getElementById('aiChatSend');
+
+    function openAiChat() {
+        aiChatMessages.innerHTML = '';
+        addBotMessage('Describe the address, I\'ll format it.');
+        if (ui.address.value.trim()) aiChatInput.value = ui.address.value;
+        aiChatOverlay.classList.add('open');
+        aiChatInput.focus();
+    }
+    function closeAiChat() { aiChatOverlay.classList.remove('open'); aiChatInput.value = ''; }
+    document.getElementById('openAiChatBtn').addEventListener('click', openAiChat);
+    document.getElementById('aiChatClose').addEventListener('click', closeAiChat);
+    aiChatOverlay.addEventListener('click', e => { if (e.target === aiChatOverlay) closeAiChat(); });
+
+    function addBotMessage(text) {
+        const el = document.createElement('div'); el.className = 'ai-msg bot'; el.textContent = text;
+        aiChatMessages.appendChild(el); aiChatMessages.scrollTop = aiChatMessages.scrollHeight; return el;
+    }
+    function addUserMessage(text) {
+        const el = document.createElement('div'); el.className = 'ai-msg user'; el.textContent = text;
+        aiChatMessages.appendChild(el); aiChatMessages.scrollTop = aiChatMessages.scrollHeight;
+    }
+    function addLoadingMessage() {
+        const el = document.createElement('div'); el.className = 'ai-msg loading'; el.textContent = 'Looking up address…';
+        aiChatMessages.appendChild(el); aiChatMessages.scrollTop = aiChatMessages.scrollHeight; return el;
+    }
+    function addResultBlock(formattedAddress) {
+        const block = document.createElement('div'); block.className = 'ai-result-block';
+        block.innerHTML = `<div class="result-label">✓ Formatted address</div><div class="result-address">${escapeHtml(formattedAddress)}</div><button class="use-address-btn">Use this address ↗</button>`;
+        block.querySelector('.use-address-btn').addEventListener('click', () => {
+            ui.address.value = formattedAddress; closeAiChat(); showToast('Address applied!');
+            updateLeftBoxState();
+        });
+        aiChatMessages.appendChild(block); aiChatMessages.scrollTop = aiChatMessages.scrollHeight;
+    }
+
+    async function askGemini(userInput) {
+        const prompt = `You are an absolute expert on United States postal geography and address formatting…
+Rules: 1. ZIP Code Priority; 2. Format: [Street] [City], [ST] [ZIP]; 3. Missing data infer; 4. Invalid → "Invalid Address"; 5. ONLY the address line.
+User input: ${userInput}`;
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`, {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        if (!resp.ok) { const er = await resp.json().catch(()=>({})); throw new Error(er?.error?.message || 'Gemini API error'); }
+        const data = await resp.json();
+        return data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+    }
+
+    async function handleAiSend() {
+        const input = aiChatInput.value.trim(); if (!input) return;
+        addUserMessage(input); aiChatInput.value = ''; aiChatSend.disabled = true;
+        const loadingEl = addLoadingMessage();
+        try {
+            const result = await askGemini(input);
+            loadingEl.remove();
+            result ? addResultBlock(result) : addBotMessage("Couldn't figure out that address.");
+        } catch (err) { loadingEl.remove(); addBotMessage(`Error: ${err.message}`); }
+        finally { aiChatSend.disabled = false; aiChatInput.focus(); }
+    }
+    aiChatSend.addEventListener('click', handleAiSend);
+    aiChatInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); handleAiSend(); } });
+
+    // ===== VOICE PANEL (INLINE) — SINGLE CLEAN BLOCK =====
+    const vpToggle = document.getElementById('voicePanelToggle');
+    const vpPanel  = document.getElementById('voicePanel');
+
+    vpToggle.addEventListener('click', () => {
+        vpPanel.classList.toggle('open');
+    });
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+        console.warn('Web Speech API not supported.');
+    } else {
+        const vpStart      = document.getElementById('voiceStartBtn');
+        const vpApply      = document.getElementById('voiceApplyBtn');
+        const vpClear      = document.getElementById('voiceClearBtn');
+        const vpTranscript = document.getElementById('voiceTranscript');
+
+        let recognition = null;
+        let isListening = false;
+        let finalTranscript = '';
+
+        function initRec() {
+    recognition = new SpeechRecognition();
+    recognition.continuous = true;        // ← davamlı dinlə
+    recognition.interimResults = true;    // ← canlı nəticə (VACİB!)
+    recognition.lang = 'en-US';
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+        console.log('✅ STARTED');
+        isListening = true;
+        vpStart.classList.add('listening');
+        vpStart.innerHTML = '⏸ Pause';
+    };
+
+    recognition.onspeechstart = () => console.log('🎤 Danışmağa başladın');
+    recognition.onspeechend   = () => console.log('🤐 Danışmağı dayandırdın');
+    recognition.onsoundstart  = () => console.log('🔊 Səs gəldi');
+    recognition.onsoundend    = () => console.log('🔇 Səs getdi');
+
+    recognition.onresult = (event) => {
+        let interim = '';
+        let final = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+            const t = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+                final += t + ' ';
+            } else {
+                interim += t;
+            }
+        }
+        if (final) finalTranscript += final;
+        // Canlı göstər: bitmiş + yarımçıq
+        vpTranscript.textContent = (finalTranscript + interim).trim();
+        console.log('📝 Final:', final, '| Interim:', interim);
+    };
+
+    recognition.onerror = (e) => {
+        console.error('❌ ERROR:', e.error);
+        if (e.error === 'not-allowed') {
+            alert('Mikrofon icazəsi yoxdur');
+            isListening = false;
+            vpStart.classList.remove('listening');
+            vpStart.innerHTML = '🎤 Start';
+        } else if (e.error === 'no-speech') {
+            console.warn('Səs eşidilmədi — yenidən cəhd');
+        } else if (e.error === 'aborted') {
+            console.warn('Tanıma dayandırıldı');
+        } else if (e.error === 'network') {
+            console.error('Şəbəkə problemi — Chrome server cavab vermir');
+        }
+    };
+
+    recognition.onend = () => {
+        console.log('⏹️ ENDED');
+        if (isListening) {
+            // ← 300ms yerinə 600ms — Chrome-un nəfəs alması üçün
+            setTimeout(() => {
+                if (isListening) {
+                    try { recognition.start(); } catch (e) {
+                        console.warn('Yenidən başlama xətası:', e);
+                    }
+                }
+            }, 600);
+        }
+    };
+    
+}
+        vpStart.addEventListener('click', async () => {
+    if (!recognition) initRec();
+
+    if (!isListening) {
+        // 1. ƏVVƏLCƏ mikrofonu xam rejimdə aç
+        try {
+            await navigator.mediaDevices.getUserMedia({
+                audio: {
+                    echoCancellation: false,
+                    noiseSuppression: false,
+                    autoGainControl: false
+                }
+            });
+            console.log('✅ Xam mikrofon aktivdir');
+        } catch (err) {
+            console.warn('Mikrofon açılmadı:', err);
+        }
+
+        // 2. SONRA SpeechRecognition başlat
+        isListening = true;
+        try {
+            recognition.start();
+        } catch (e) {
+            isListening = false;
+        }
+    } else {
+        isListening = false;
+        recognition.stop();
+        vpStart.classList.remove('listening');
+        vpStart.innerHTML = '🎤 Resume';
+    }
+});
+
+        vpClear.addEventListener('click', () => {
+            finalTranscript = '';
+            vpTranscript.textContent = 'Live transcript will appear here...';
+            if (recognition && recognition.state !== 'inactive') recognition.stop();
+            isListening = false;
+            vpStart.classList.remove('listening');
+            vpStart.innerHTML = '🎤 Start';
+        });
+
+        async function extractWithGroq(text) {
+            const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${GROQ_API_KEY}`
+                },
+                body: JSON.stringify({
+                    model: 'openai/gpt-oss-20b',
+                    response_format: { type: 'json_object' },
+                    messages: [
+                        {
+                            role: 'system',
+                            content: `Extract customer info from appliance repair call transcripts.
+
+RULES:
+1. ADDRESS: Format as "[Street], [City], [ST] [ZIP]". Include ZIP inside address.
+2. PHONE: Format as "(XXX) XXX-XXXX" — US standard. ALWAYS reformat:
+   - "4693899382"        → "(469) 389-9382"
+   - "469 389 9382"      → "(469) 389-9382"
+   - "469-389-9382"      → "(469) 389-9382"
+   - "469.389.9382"      → "(469) 389-9382"
+   - "+1 469 389 9382"   → "(469) 389-9382"
+   - "four six nine..."  → "(469) 389-9382"
+   Strip any leading "1" or "+1" country code. Digits only (must be exactly 10).
+   If fewer than 10 digits, leave as-is.
+3. ISSUE (COMBINED): Combine brand + appliance + problem into ONE string. Examples:
+   - "LG Refrigerator is not working"
+   - "Samsung Oven is not heating up"
+   - "Whirlpool Dryer does not heat"
+   If brand missing, omit it.
+4. MODEL NUMBER: extract if mentioned, else blank.
+5. TYPOS: fix speech-to-text errors.
+6. Do NOT invent data. Blank if unmentioned.
+
+Return JSON:
+{
+  "first_name": "",
+  "last_name": "",
+  "phone": "",
+  "address": "",
+  "issue": "",
+  "model_number": ""
+}`
+                        },
+                        { role: 'user', content: text }
+                    ],
+                    temperature: 0.2
+                })
+            });
+
+            if (!response.ok) {
+                const err = await response.json().catch(() => ({}));
+                throw new Error(err?.error?.message || 'Groq error');
+            }
+            const data = await response.json();
+            const content = data.choices?.[0]?.message?.content;
+            if (!content) throw new Error('No AI content');
+            return JSON.parse(content);
+        }
+
+        vpApply.addEventListener('click', async () => {
+            const transcript = (finalTranscript || vpTranscript.textContent || '').trim();
+            if (!transcript || transcript === 'Live transcript will appear here...') {
+                alert('No transcript yet.');
+                return;
+            }
+
+            vpApply.disabled = true;
+            const orig = vpApply.innerHTML;
+            vpApply.innerHTML = '⏳ Processing…';
+
+            try {
+                const parsed = await extractWithGroq(transcript);
+
+                if (parsed.first_name) document.getElementById('firstName').value     = parsed.first_name;
+                if (parsed.last_name)  document.getElementById('lastName').value      = parsed.last_name;
+                if (parsed.phone)      document.getElementById('phoneInput').value    = parsed.phone;
+                if (parsed.address)    document.getElementById('address').value       = parsed.address;
+                if (parsed.issue)      document.getElementById('deviceProblem').value = parsed.issue;
+
+                if (parsed.model_number) {
+                    document.getElementById('modelNumber').value = parsed.model_number;
+                    const mt = document.getElementById('modelToggle');
+                    if (mt && !mt.checked) {
+                        mt.checked = true;
+                        document.getElementById('modelField').classList.add('visible');
+                    }
+                }
+
+                updateLeftBoxState();
+                showToast('Voice applied ✓');
+            } catch (err) {
+                console.error('Voice AI error:', err);
+                showToast('AI error: ' + err.message);
+            } finally {
+                vpApply.disabled = false;
+                vpApply.innerHTML = orig;
+            }
+        });
+    }
+
+    // INLINE AVAILABILITY
+    const availZipInput  = document.getElementById('availZipInput');
+    const availDateSelect = document.getElementById('availDateSelect');
+    const availFetchBtn  = document.getElementById('availFetchBtn');
+    const resultsBox     = document.getElementById('resultsBox');
+    const resultsHeader  = document.getElementById('resultsHeader');
+    const resultsLabel   = document.getElementById('resultsLabel');
+    const timeframesContainer = document.getElementById('timeframesContainer');
+
+    const smartState = {
+        zip: '',
+        date: '',
+        dateLabel: 'Today',
+        fetchedTech: '',
+        selectedTimeframe: null,
+        timeframes: [],
+        busyWindows: []
+    };
+
+    const CRM_TO_CLIPBOARD_TECH = {
+        'Tony Ali':      'Fateh',
+        'Emin Mammad':   'Emin',
+        'Sharif Aa':     'Sharif',
+        'Gudrat Muradi': 'Gudrat',
+        'George Muradi': 'Gudrat'
+    };
+
+    resultsHeader.addEventListener('click', () => {
+        resultsBox.classList.toggle('collapsed');
+    });
+
+    availZipInput.addEventListener('input', () => {
+        availZipInput.value = availZipInput.value.replace(/\D/g, '').slice(0, 5);
+    });
+    availZipInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            availFetchBtn.click();
+        }
+    });
+
+    availFetchBtn.addEventListener('click', async () => {
+        const zip = availZipInput.value.trim();
+        if (zip.length !== 5) {
+            alert('Enter a 5-digit zip code first.');
+            return;
+        }
+
+        smartState.zip = zip;
+        smartState.date = calculateDateFromLabel(availDateSelect.value);
+        smartState.dateLabel = availDateSelect.value;
+
+        try {
+            await fetch('http://127.0.0.1:5000/clear-free-windows', { method: 'POST' });
+        } catch (e) {}
+
+        smartState.selectedTimeframe = null;
+        smartState.timeframes = [];
+        smartState.fetchedTech = '';
+
+        resultsBox.classList.add('open');
+        resultsBox.classList.remove('collapsed');
+        resultsLabel.textContent = '📋 Availability Results — Loading…';
+        timeframesContainer.innerHTML = `
+            <div class="loading-row">
+                <span class="loading-spinner"></span>
+                <span>Waiting for you to pick a tech on Maps (press 1-4)…</span>
+            </div>
+        `;
+
+        availFetchBtn.disabled = true;
+        const originalText = availFetchBtn.textContent;
+        availFetchBtn.textContent = '…';
+
+        try {
+            const res = await fetch('http://127.0.0.1:5000/open-smart-assign', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    zip_code: zip,
+                    date: smartState.date,
+                    is_today: availDateSelect.value === 'Today'
+                })
+            });
+            const data = await res.json().catch(() => null);
+            if (!res.ok || !data || data.status !== 'started') {
+                timeframesContainer.innerHTML = `<div class="error-text">Launcher error: ${data ? (data.message || data.status) : 'no response'}</div>`;
+                resultsLabel.textContent = '📋 Availability Results — Error';
+                availFetchBtn.disabled = false;
+                availFetchBtn.textContent = originalText;
+                return;
+            }
+        } catch (err) {
+            timeframesContainer.innerHTML = `<div class="error-text">Launcher not running (port 5000)</div>`;
+            resultsLabel.textContent = '📋 Availability Results — Error';
+            availFetchBtn.disabled = false;
+            availFetchBtn.textContent = originalText;
+            return;
+        }
+
+        const deadline = Date.now() + 3 * 60 * 1000;
+        let done = false;
+        while (Date.now() < deadline && !done) {
+            await new Promise(r => setTimeout(r, 1200));
+            try {
+                const r = await fetch('http://127.0.0.1:5000/get-free-windows');
+                const d = await r.json();
+                if (d.status === 'ready') {
+                    renderResults(d);
+                    done = true;
+                } else if (d.status === 'error') {
+                    timeframesContainer.innerHTML = `<div class="error-text">Error: ${escapeHtml(d.message || 'unknown')}</div>`;
+                    resultsLabel.textContent = '📋 Availability Results — Error';
+                    done = true;
+                }
+            } catch (e) { /* keep polling */ }
+        }
+        if (!done) {
+            timeframesContainer.innerHTML = `<div class="error-text">Timed out waiting for the flow to finish.</div>`;
+            resultsLabel.textContent = '📋 Availability Results — Timeout';
+        }
+
+        availFetchBtn.disabled = false;
+        availFetchBtn.textContent = originalText;
+    });
+
+    function calculateDateFromLabel(label) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        if (label === 'Today') return formatDateMDY(today);
+        if (label === 'Tomorrow') {
+            const t = new Date(today);
+            t.setDate(t.getDate() + 1);
+            return formatDateMDY(t);
+        }
+
+        const dayMap = { Sunday:0, Monday:1, Tuesday:2, Wednesday:3, Thursday:4, Friday:5, Saturday:6 };
+        const targetIdx = dayMap[label];
+        if (targetIdx === undefined) return formatDateMDY(today);
+
+        const currentIdx = today.getDay();
+        let diff = targetIdx - currentIdx;
+        if (diff <= 0) diff += 7;
+
+        const target = new Date(today);
+        target.setDate(target.getDate() + diff);
+        return formatDateMDY(target);
+    }
+
+    function renderResults(d) {
+        smartState.fetchedTech = d.tech || smartState.fetchedTech || '';
+        smartState.timeframes  = d.free_windows || [];
+        smartState.busyWindows = d.busy_display || d.busy_windows || [];
+
+        const free = smartState.timeframes;
+        const busy = smartState.busyWindows;
+
+        resultsLabel.textContent = `📋 Results — ${busy.length} busy · ${free.length} free`;
+
+        let busyHtml = '';
+        if (busy.length) {
+            busyHtml += `<div class="busy-windows-header">✗ Busy (${busy.length})</div>`;
+            busyHtml += busy.map(w => `
+                <div class="timeframe-item busy-item">
+                    <span class="time-range">${escapeHtml(w)}</span>
+                </div>
+            `).join('');
+        } else {
+            busyHtml += `<div class="busy-windows-header">✗ Busy (0)</div>`;
+            busyHtml += `<div class="empty-list">—</div>`;
+        }
+
+        let freeHtml = '';
+        if (free.length) {
+            freeHtml += `<div class="free-windows-header">✓ Free (${free.length})</div>`;
+            freeHtml += free.map(w => `
+                <div class="timeframe-item">
+                    <span class="time-range">${escapeHtml(w)}</span>
+                    <button class="set-btn" data-time="${escapeHtml(w)}">Set</button>
+                </div>
+            `).join('');
+        } else {
+            freeHtml += `<div class="free-windows-header">✓ Free (0)</div>`;
+            freeHtml += `<div class="empty-list">—</div>`;
+        }
+
+        timeframesContainer.innerHTML = `
+            <div class="results-column">${busyHtml}</div>
+            <div class="results-column">${freeHtml}</div>
+        `;
+
+        timeframesContainer.querySelectorAll('.set-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                applyTimeframe(btn.dataset.time);
+            });
+        });
+    }
+
+        function applyTimeframe(timeStr) {
+        const parts = timeStr.split('-').map(s => s.trim());
+        if (parts.length !== 2) {
+            alert('Invalid timeframe format.');
+            return;
+        }
+
+        setSelectValue(ui.startTime, parts[0]);
+        setSelectValue(ui.endTime,   parts[1]);
+
+        const dayValue = availDateSelect.value;
+        for (const opt of ui.daySelect.options) {
+            if (opt.value === dayValue) {
+                ui.daySelect.value = opt.value;
+                break;
+            }
+        }
+        updateSelectedDateDisplay();
+
+        const crmTech = smartState.fetchedTech;
+        const clipboardTech = CRM_TO_CLIPBOARD_TECH[crmTech] || '';
+        if (clipboardTech) {
+            for (const opt of ui.techSelect.options) {
+                if (opt.value === clipboardTech) {
+                    ui.techSelect.value = opt.value;
+                    break;
+                }
+            }
+        }
+
+        updateRightBoxState();
+        showToast(`Applied: ${timeStr} ✓`);
+
+        // ── Results box: gizlətmə, sadəcə COLLAPSE et (başlıq qalsın) ──
+        resultsBox.classList.add('open');        // görünür qalsın
+        resultsBox.classList.add('collapsed');   // body gizlənir, header qalır
+        resultsBox.classList.remove('dimmed');
+
+        // ── ZIP/Date/Fetch sətri: solğunlaşdır ──
+        const availRow = document.querySelector('.availability-mini-row');
+        if (availRow) availRow.classList.add('dimmed');
+    }
+    function setSelectValue(selectElement, timeString) {
+        let optionExists = false;
+        for (let i = 0; i < selectElement.options.length; i++) {
+            if (selectElement.options[i].value === timeString) {
+                selectElement.selectedIndex = i;
+                optionExists = true;
+                break;
+            }
+        }
+        if (!optionExists) {
+            const newOption = new Option(timeString, timeString);
+            selectElement.add(newOption);
+            selectElement.value = timeString;
+        }
+    }
+
+    updateLeftBoxState();
+    updateRightBoxState();
+
+    window.getTechForSelenium = getTechForSelenium;
+})();
+</script>
+</body>
+</html>
