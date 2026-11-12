@@ -47,6 +47,8 @@ def show_toast(driver, message, duration=2500):
         toast.style.fontSize = '16px';
         toast.style.fontFamily = 'Arial, sans-serif';
         toast.style.boxShadow = '0 4px 12px rgba(0,0,0,0.3)';
+        toast.style.pointerEvents = 'none';
+        toast.style.userSelect = 'none';
         document.body.appendChild(toast);
         setTimeout(() => toast.remove(), {duration});
         """
@@ -226,32 +228,41 @@ def step_quick_save(driver):
     wait = WebDriverWait(driver, 10, poll_frequency=POLL_FREQ)
 
     try:
-        save_btn = wait.until(EC.element_to_be_clickable((By.ID, "quickSaveBtn")))
-        save_btn.click()
+        save_btn = wait.until(EC.presence_of_element_located((By.ID, "quickSaveBtn")))
+        driver.execute_script("arguments[0].click();", save_btn)
         print("✓ quickSaveBtn clicked.")
         show_toast(driver, "Quick saved")
-    except TimeoutException:
-        print("⚠ quickSaveBtn not found – skipping save.")
+    except Exception as e:
+        print(f"⚠ quickSaveBtn error: {e}")
 
     try:
-        copy_all_btn = wait.until(EC.element_to_be_clickable((By.ID, "copyAllBtn")))
-        copy_all_btn.click()
+        copy_all_btn = wait.until(EC.presence_of_element_located((By.ID, "copyAllBtn")))
+        driver.execute_script("arguments[0].click();", copy_all_btn)
         print("✓ copyAllBtn clicked.")
         show_toast(driver, "Copied all")
-    except TimeoutException:
-        print("⚠ copyAllBtn not found – skipping copy.")
+    except Exception as e:
+        print(f"⚠ copyAllBtn error: {e}")
         return ""
 
+    copied_text = ""
     try:
         copied_text = driver.execute_async_script("""
             const cb = arguments[arguments.length - 1];
             navigator.clipboard.readText().then(t => cb(t)).catch(() => cb(''));
-        """)
+        """) or ""
         print(f"✓ Captured clipboard ({len(copied_text)} chars)")
-        return copied_text or ""
     except Exception as e:
         print(f"⚠ Could not read clipboard: {e}")
-        return ""
+
+    try:
+        clear_btn = wait.until(EC.presence_of_element_located((By.ID, "clearOnlyBtn")))
+        driver.execute_script("arguments[0].click();", clear_btn)
+        print("✓ clearOnlyBtn clicked.")
+        show_toast(driver, "Cleared form")
+    except Exception as e:
+        print(f"⚠ clearOnlyBtn error: {e}")
+
+    return copied_text
 
 # ----------------------------------------------------------------------
 # Step 3: Click on "Create New Customer"
@@ -404,7 +415,7 @@ def step4_fill_customer_info(driver, data):
 def step5_select_lead_source(driver, original_tech):
     if original_tech == "Sharif":
         desired_text = "Google Local Columbus"
-    elif original_tech == "Fateh":
+    elif original_tech in ("Fateh", "Edem", "Edem Sary"):
         desired_text = "Google Louisville Local Ads"
     else:
         desired_text = "Google Local Dallas Ads"
@@ -1087,7 +1098,9 @@ def step17_select_technician(driver, technician_name):
         "Fateh":  "Tony",
         "Gudrat": "George",
         "Emin":   "Emin",
-        "Sharif": "Sharif"
+        "Sharif": "Sharif",
+        "Edem":   "Edem Sary",
+        "Edem Sary": "Edem Sary"
     }
     search_name = name_map.get(technician_name, technician_name)
 
@@ -1455,6 +1468,8 @@ TECH_TO_SLACK_URL = {
     "Gudrat": "https://app.slack.com/client/T0AKDCN3ZV2/C0AKFFBPB1T",
     "Fateh":  "https://app.slack.com/client/T0AKDCN3ZV2/C0ASRKUQ8P3",
     "Sharif": "https://app.slack.com/client/T0AKDCN3ZV2/C0ALBSCTHR9",
+    "Edem":   "https://app.slack.com/client/T0AKDCN3ZV2/C0ASRKUQ8P3",
+    "Edem Sary": "https://app.slack.com/client/T0AKDCN3ZV2/C0ASRKUQ8P3",
 }
 
 def step20_send_slack_message(driver, original_tech, saved_text, order_number=""):

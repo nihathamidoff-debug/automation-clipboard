@@ -7,15 +7,17 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 PORT = 5000
 HOST = "127.0.0.1"
 
-SCRIPT_DIR        = os.path.dirname(os.path.abspath(__file__))
-SCRIPT_PATH       = os.path.join(SCRIPT_DIR, "script.py")
-SMART_SCRIPT_PATH = os.path.join(SCRIPT_DIR, "smart_assign.py")
-AVAILABILITY_PATH = os.path.join(SCRIPT_DIR, "availability_api.py")
-FREE_WINDOWS_FILE = os.path.join(SCRIPT_DIR, "free_windows.json")
+SCRIPT_DIR            = os.path.dirname(os.path.abspath(__file__))
+SCRIPT_PATH           = os.path.join(SCRIPT_DIR, "script.py")
+HOUSECALL_SCRIPT_PATH = os.path.join(SCRIPT_DIR, "housecallscript.py")
+SMART_SCRIPT_PATH     = os.path.join(SCRIPT_DIR, "smart_assign.py")
+AVAILABILITY_PATH     = os.path.join(SCRIPT_DIR, "availability_api.py")
+FREE_WINDOWS_FILE     = os.path.join(SCRIPT_DIR, "free_windows.json")
 
-current_process       = None
-smart_current_process = None
-avail_current_process = None
+current_process           = None
+housecall_current_process = None
+smart_current_process     = None
+avail_current_process     = None
 
 
 class LauncherHandler(BaseHTTPRequestHandler):
@@ -96,7 +98,7 @@ class LauncherHandler(BaseHTTPRequestHandler):
             return None, {"status": "error", "message": str(e)}
 
     def do_POST(self):
-        global current_process, smart_current_process, avail_current_process
+        global current_process, housecall_current_process, smart_current_process, avail_current_process
 
         # -------- /run --------
         if self.path == "/run":
@@ -106,6 +108,17 @@ class LauncherHandler(BaseHTTPRequestHandler):
             current_process = None
             proc, payload = self._spawn(SCRIPT_PATH)
             current_process = proc
+            self._json(200 if proc else 500, payload)
+            return
+
+        # -------- /run-housecall --------
+        if self.path == "/run-housecall":
+            if self._running(housecall_current_process):
+                self._json(200, {"status": "already_running"})
+                return
+            housecall_current_process = None
+            proc, payload = self._spawn(HOUSECALL_SCRIPT_PATH)
+            housecall_current_process = proc
             self._json(200 if proc else 500, payload)
             return
 
@@ -161,6 +174,7 @@ def main():
     print("=" * 60)
     print(f"Listening:  http://{HOST}:{PORT}")
     print(f"  POST  /run")
+    print(f"  POST  /run-housecall")
     print(f"  POST  /run-smart-assign")
     print(f"  POST  /open-smart-assign")
     print(f"  POST  /clear-free-windows")

@@ -6,6 +6,15 @@
     <title>Service Clipboard</title>
     <style>
         * { box-sizing: border-box; }
+
+        :root {
+            --accent: #1d4ed8;
+            --accent-light: #2563eb;
+            --accent-dark: #1e40af;
+            --accent-rgb: 29, 78, 216;
+            --accent-light-rgb: 37, 99, 235;
+            --accent-grad-end: #1e3a8a;
+        }
         html, body {
             margin: 0;
             padding: 0;
@@ -49,35 +58,312 @@
             min-height: 100%;
         }
         .section-box.filled {
-            border-color: #ff0000;
-            box-shadow: 0 0 12px rgba(37, 99, 235, 0.35), 0 0 24px rgba(37, 99, 235, 0.15), inset 0 0 8px rgba(37, 99, 235, 0.08);
+            border-color: var(--accent);
+            box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.38), 0 0 24px rgba(var(--accent-rgb), 0.16), inset 0 0 8px rgba(var(--accent-rgb), 0.09);
         }
 
         .field { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.6rem; }
         .field:last-child { margin-bottom: 0; }
         .input-row { display: flex; gap: 0.4rem; align-items: center; }
         .input-row input, .input-row textarea, .input-row select { flex: 1; }
-        .copy-field-btn { min-width: 3.4rem; padding: 0.55rem 0.65rem; font-size: 0.68rem; border-radius: 9px; border: none; background: #1f2937; color: #e2e8f0; cursor: pointer; transition: background-color 0.14s ease; flex-shrink: 0; }
-        .copy-field-btn:hover { background: #2563eb; }
+        .copy-field-btn { min-width: 3.4rem; padding: 0.55rem 0.65rem; font-size: 0.68rem; border-radius: 9px; border: none; background: #0e1f45; color: #e2e8f0; cursor: pointer; transition: background-color 0.14s ease; flex-shrink: 0; }
+        .copy-field-btn:hover { background: #142854; }
         label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.11em; color: #94a3b8; }
         input, textarea, select { border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 10px; background: #0f172a; color: #e2e8f0; padding: 0.65rem 0.8rem; font-size: 0.88rem; outline: none; width: 100%; font-family: inherit; }
-        input:focus, textarea:focus, select:focus { border-color: #60a5fa; box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.14); }
+        input:focus, textarea:focus, select:focus { border-color: var(--accent-light); box-shadow: 0 0 0 3px rgba(var(--accent-light-rgb), 0.16); }
+        input.field-valid, textarea.field-valid { border-color: rgba(var(--accent-rgb), 0.55); }
+        input.field-incomplete, textarea.field-incomplete { border-color: rgba(245, 158, 11, 0.75); box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.12); }
+        .copy-field-btn.copied-flash, button.copied-flash { background: #10b981 !important; color: #ffffff !important; }
+        .timeframe-item.selected-slot { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.16); box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.25); }
+        .timeframe-item.selected-slot .set-btn { background: #10b981; }
+        .launcher-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.3rem 0.65rem;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            background: #111827;
+            color: #475569;
+            border: 1px solid #111827;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+        .launcher-status.offline {
+            background: #dc2626;
+            border-color: #ef4444;
+            color: #ffffff;
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.45);
+        }
+        /* ===== INLINE GHOST AUTOCOMPLETE & HOVER POPOVER (#4) ===== */
+        .ghost-wrap {
+            position: relative;
+            flex: 1;
+            display: flex;
+            width: 100%;
+        }
+        .ghost-wrap input,
+        .ghost-wrap textarea {
+            position: relative;
+            z-index: 2;
+            background: transparent !important;
+        }
+        .ghost-backdrop {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            background: #0f172a;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            padding: 0.65rem 0.8rem;
+            font-size: 0.88rem;
+            font-family: inherit;
+            line-height: inherit;
+            letter-spacing: inherit;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            overflow: hidden;
+            pointer-events: none;
+            color: transparent;
+        }
+        .ghost-wrap.single-line .ghost-backdrop {
+            white-space: pre;
+            display: flex;
+            align-items: center;
+        }
+        .ghost-typed {
+            color: transparent;
+        }
+        .ghost-hint {
+            color: rgba(148, 163, 184, 0.38);
+            font-weight: 400;
+        }
+        .issue-hover-menu {
+            display: none;
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: calc(100% + 4px);
+            z-index: 30;
+            background: rgba(5, 13, 31, 0.98);
+            border: 1px solid rgba(var(--accent-light-rgb), 0.28);
+            border-radius: 10px;
+            padding: 0.35rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+            flex-wrap: wrap;
+            gap: 0.3rem;
+            align-items: center;
+            backdrop-filter: blur(8px);
+        }
+        .issue-hover-menu.open {
+            display: flex;
+        }
+        /* ===== GOOGLE PLACES ADDRESS AUTOCOMPLETE DROPDOWN ===== */
+        .places-dropdown {
+            display: none;
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: calc(100% + 4px);
+            z-index: 45;
+            background: rgba(15, 23, 42, 0.98);
+            border: 1px solid rgba(96, 165, 250, 0.32);
+            border-radius: 10px;
+            padding: 0.3rem;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+            flex-direction: column;
+            gap: 0.18rem;
+            max-height: 240px;
+            overflow-y: auto;
+            backdrop-filter: blur(10px);
+        }
+        .places-dropdown.open {
+            display: flex;
+        }
+        .places-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.48rem 0.65rem;
+            border-radius: 7px;
+            font-size: 0.8rem;
+            color: #e2e8f0;
+            background: transparent;
+            border: 1px solid transparent;
+            cursor: pointer;
+            text-align: left;
+            width: 100%;
+            transition: background 0.12s ease, border-color 0.12s ease;
+        }
+        .places-item:hover,
+        .places-item.active {
+            background: rgba(59, 130, 246, 0.2);
+            border-color: rgba(96, 165, 250, 0.4);
+            color: #ffffff;
+            transform: none;
+        }
+        .places-item-main {
+            font-weight: 600;
+            color: #f8fafc;
+        }
+        .places-item-sub {
+            font-size: 0.72rem;
+            color: #94a3b8;
+            margin-left: 0.25rem;
+        }
+        .issue-option-pill {
+            padding: 0.28rem 0.6rem;
+            border-radius: 7px;
+            font-size: 0.74rem;
+            font-weight: 600;
+            background: #0e1f45;
+            color: #cbd5e1;
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            cursor: pointer;
+            transition: all 0.12s ease;
+        }
+        .issue-option-pill:hover,
+        .issue-option-pill.active {
+            background: var(--accent);
+            color: #ffffff;
+            border-color: var(--accent-light);
+            transform: translateY(-1px);
+        }
+        /* ===== MATERIAL-UI FLOATING LABELS & LIVE PHONE MASK ===== */
+        .mui-field-wrap,
+        .mui-phone-wrap {
+            position: relative;
+            flex: 1;
+            display: flex;
+            align-items: center;
+            width: 100%;
+            min-width: 0;
+        }
+        .mui-field-wrap input,
+        .mui-field-wrap textarea,
+        .mui-phone-wrap input#phoneInput {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+        }
+        .mui-phone-wrap input#phoneInput {
+            background: transparent !important;
+        }
+        .mui-phone-backdrop {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            background: #0f172a;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            padding: 0.65rem 0.8rem;
+            font-size: 0.88rem;
+            font-family: inherit;
+            line-height: inherit;
+            letter-spacing: inherit;
+            white-space: pre;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            pointer-events: none;
+            color: transparent;
+        }
+        .mui-floating-label {
+            position: absolute;
+            left: 0.75rem;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.84rem;
+            font-weight: 500;
+            color: #64748b;
+            pointer-events: none;
+            z-index: 3;
+            transition: all 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+            padding: 0 0.3rem;
+            margin: 0 !important;
+            text-transform: none !important;
+            letter-spacing: 0.01em !important;
+            line-height: 1;
+            border-radius: 4px;
+            white-space: nowrap;
+        }
+        .ghost-wrap textarea ~ .mui-floating-label,
+        .mui-field-wrap textarea ~ .mui-floating-label {
+            top: 1.05rem;
+            transform: translateY(-50%);
+        }
+        .mui-phone-wrap.focused .mui-floating-label,
+        .mui-phone-wrap.has-value .mui-floating-label,
+        .mui-field-wrap input:focus ~ .mui-floating-label,
+        .mui-field-wrap input:not(:placeholder-shown) ~ .mui-floating-label,
+        .mui-field-wrap textarea:focus ~ .mui-floating-label,
+        .mui-field-wrap textarea:not(:placeholder-shown) ~ .mui-floating-label,
+        .ghost-wrap input:focus ~ .mui-floating-label,
+        .ghost-wrap input:not(:placeholder-shown) ~ .mui-floating-label,
+        .ghost-wrap textarea:focus ~ .mui-floating-label,
+        .ghost-wrap textarea:not(:placeholder-shown) ~ .mui-floating-label,
+        .mui-phone-wrap input#phoneInput:focus ~ .mui-floating-label,
+        .mui-phone-wrap input#phoneInput:not(:placeholder-shown) ~ .mui-floating-label {
+            top: 0;
+            left: 0.55rem;
+            transform: translateY(-50%);
+            font-size: 0.66rem;
+            font-weight: 700;
+            background: #0f172a;
+            color: #94a3b8;
+            letter-spacing: 0.04em !important;
+        }
+        .mui-phone-wrap.focused .mui-floating-label,
+        .mui-field-wrap input:focus ~ .mui-floating-label,
+        .mui-field-wrap textarea:focus ~ .mui-floating-label,
+        .ghost-wrap input:focus ~ .mui-floating-label,
+        .ghost-wrap textarea:focus ~ .mui-floating-label,
+        .mui-phone-wrap input#phoneInput:focus ~ .mui-floating-label {
+            color: var(--accent-light);
+        }
+        input.field-valid ~ .mui-floating-label,
+        textarea.field-valid ~ .mui-floating-label {
+            color: #10b981;
+        }
+        input.field-incomplete:not(:focus) ~ .mui-floating-label,
+        textarea.field-incomplete:not(:focus) ~ .mui-floating-label {
+            color: #f59e0b;
+        }
+        .region-pill {
+            font-size: 0.65rem;
+            font-weight: 700;
+            padding: 0.2rem 0.45rem;
+            border-radius: 6px;
+            background: rgba(var(--accent-rgb), 0.15);
+            color: var(--accent-light);
+            white-space: nowrap;
+            display: none;
+            flex-shrink: 0;
+        }
+        .region-pill.visible { display: inline-block; }
         textarea { min-height: 60px; resize: vertical; }
 
         .row { display: grid; gap: 0.7rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .button-row { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; justify-content: center; }
         button { border: none; border-radius: 999px; padding: 0.7rem 0.9rem; font-weight: 700; cursor: pointer; transition: transform 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease; font-size: 0.82rem; font-family: inherit; }
         button:hover { transform: translateY(-1px); }
-        .primary { background: #2563eb; color: white; }
-        .secondary { background: #1e293b; color: #e2e8f0; }
-        .ghost { background: transparent; border: 1px solid rgba(148, 163, 184, 0.2); color: #e2e8f0; }
-        .danger-ghost { background: transparent; border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; }
-        .danger-ghost:hover { background: rgba(239, 68, 68, 0.08); }
-        .toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, 0.95); color: #facc15; padding: 0.8rem 1.2rem; border-radius: 999px; font-size: 0.9rem; opacity: 0; pointer-events: none; transition: opacity 0.16s ease; z-index: 100; }
+        .primary { background: #0e1f45; color: #e2e8f0; border: 1px solid rgba(30, 64, 175, 0.35); }
+
+        .primary:hover { background: #142854; }
+        .secondary { background: #0e1f45; color: #e2e8f0; border: 1px solid rgba(30, 64, 175, 0.35); }
+
+        .secondary:hover { background: #142854; }
+        .ghost { background: #0e1f45; border: 1px solid rgba(30, 64, 175, 0.35); color: #e2e8f0; }
+
+        .ghost:hover { background: #142854; }
+        .danger-ghost { background: #0e1f45; border: 1px solid rgba(30, 64, 175, 0.35); color: #e2e8f0; }
+        .danger-ghost:hover { background: #142854; }
+        .toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: rgba(5, 13, 31, 0.96); color: #facc15; padding: 0.8rem 1.2rem; border-radius: 999px; font-size: 0.9rem; opacity: 0; pointer-events: none; transition: opacity 0.16s ease; z-index: 100; }
         .toast.show { opacity: 1; }
         .address-wrapper { display: flex; gap: 0.35rem; align-items: stretch; }
         .address-wrapper input { flex: 1; }
-        .address-ai-btn { min-width: 2.2rem; width: 2.2rem; padding: 0; border-radius: 9px; border: none; background: linear-gradient(135deg, #2563eb, #7c3aed); color: white; cursor: pointer; font-size: 0.85rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: opacity 0.14s ease; box-shadow: 0 2px 8px rgba(37,99,235,0.3); }
+        .address-ai-btn { min-width: 2.2rem; width: 2.2rem; padding: 0; border-radius: 9px; border: 1px solid rgba(30, 64, 175, 0.35); background: #0e1f45; color: #e2e8f0; cursor: pointer; font-size: 0.85rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background-color 0.14s ease; }
         .address-ai-btn:hover { opacity: 0.85; }
 
         /* ===== 2-COLUMN GRID ===== */
@@ -106,8 +392,8 @@
         .internal-note-field { display: none; }
         .internal-note-field.visible { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.6rem; }
         .note-quick-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
-        .quick-action-btn { padding: 0.42rem 0.6rem; font-size: 0.68rem; background: #1e293b; border: 1px solid rgba(96,165,250,0.3); color: #60a5fa; border-radius: 7px; cursor: pointer; transition: all 0.14s; flex-shrink: 0; }
-        .quick-action-btn:hover { background: #2563eb; color: white; border-color: #2563eb; }
+        .quick-action-btn { padding: 0.42rem 0.6rem; font-size: 0.68rem; background: #0e1f45; border: 1px solid rgba(var(--accent-light-rgb), 0.3); color: var(--accent-light); border-radius: 7px; cursor: pointer; transition: all 0.14s; flex-shrink: 0; }
+        .quick-action-btn:hover { background: var(--accent); color: white; border-color: var(--accent); }
 
         /* ===== SERVICE + COST ===== */
         .service-cost-row { display: grid; grid-template-columns: 2fr 1fr; gap: 0.5rem; }
@@ -118,9 +404,9 @@
             width: 100%;
             padding: 0.6rem 1rem;
             border-radius: 10px;
-            background: rgba(148, 163, 184, 0.08);
-            border: 1px solid rgba(148, 163, 184, 0.15);
-            color: #94a3b8;
+            background: #0e1f45;
+            border: 1px solid rgba(30, 64, 175, 0.35);
+            color: #cbd5e1;
             font-size: 0.75rem;
             font-weight: 600;
             letter-spacing: 0.04em;
@@ -134,14 +420,13 @@
             font-family: inherit;
         }
         .voice-toggle-btn:hover {
-            background: rgba(148, 163, 184, 0.14);
-            color: #cbd5e1;
-            border-color: rgba(148, 163, 184, 0.25);
+            background: #142854;
+            color: #e2e8f0;
         }
         .voice-inline-panel {
             display: none;
             padding: 0.85rem;
-            background: #0a0f1c;
+            background: #0f172a;
             border: 1px solid rgba(99,102,241,0.3);
             border-radius: 12px;
             margin-top: 0.6rem;
@@ -152,7 +437,7 @@
         .voice-transcript {
             margin: 0;
             padding: 0.7rem;
-            background: #050912;
+            background: #0f172a;
             border: 1px solid rgba(148,163,184,0.18);
             border-radius: 8px;
             color: #cbd5e1;
@@ -211,35 +496,98 @@
             text-align: center; letter-spacing: 0.1em; font-weight: 700;
             color: #e2e8f0;
         }
-        #availZipInput { flex: 0 0 100px; max-width: 100px; }
-        #availDateSelect { flex: 1; padding: 0.5rem 0.7rem; font-size: 0.83rem; color: #e2e8f0; }
+        #availZipInput { flex: 0 0 85px; max-width: 85px; transition: border-color 0.25s ease, box-shadow 0.25s ease; }
+        #availDateSelect, #availTechSelect { flex: 1; min-width: 0; padding: 0.5rem 0.55rem; font-size: 0.81rem; color: #e2e8f0; }
+        /* #availDateSelect merged above */
         .fetch-mini-btn {
             padding: 0.5rem 0.85rem;
-            background: linear-gradient(135deg, #2563eb, #7c3aed);
-            color: white; border: none; border-radius: 9px;
+            background: #0e1f45;
+            color: #e2e8f0; border: 1px solid rgba(30, 64, 175, 0.35); border-radius: 9px;
             font-size: 0.72rem; font-weight: 700; cursor: pointer;
             white-space: nowrap; flex-shrink: 0; font-family: inherit;
-            transition: opacity 0.14s;
+            transition: background-color 0.14s;
         }
+        .fetch-mini-btn:hover { background: #142854; }
         .fetch-mini-btn:hover { opacity: 0.9; transform: none; }
         .fetch-mini-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* ===== ZIP REGION HIGHLIGHT & TECH CHOICES ===== */
+        #availZipInput.zip-region-yellow {
+            border-color: #FFD400 !important;
+            box-shadow: 0 0 14px rgba(255, 212, 0, 0.35), 0 0 28px rgba(255, 212, 0, 0.14), inset 0 0 8px rgba(255, 212, 0, 0.08) !important;
+        }
+        #availZipInput.zip-region-red {
+            border-color: #EF4444 !important;
+            box-shadow: 0 0 14px rgba(239, 68, 68, 0.38), 0 0 28px rgba(239, 68, 68, 0.15), inset 0 0 8px rgba(239, 68, 68, 0.08) !important;
+        }
+        #availZipInput.zip-region-blue {
+            border-color: #3B82F6 !important;
+            box-shadow: 0 0 14px rgba(59, 130, 246, 0.38), 0 0 28px rgba(59, 130, 246, 0.15), inset 0 0 8px rgba(59, 130, 246, 0.08) !important;
+        }
+        #availZipInput.zip-region-green {
+            border-color: #22C55E !important;
+            box-shadow: 0 0 14px rgba(34, 197, 94, 0.38), 0 0 28px rgba(34, 197, 94, 0.15), inset 0 0 8px rgba(34, 197, 94, 0.08) !important;
+        }
+        .zip-tech-choices {
+            display: none;
+            gap: 0.45rem;
+            align-items: center;
+            margin-top: 0.45rem;
+        }
+        .zip-tech-choices.visible {
+            display: flex;
+        }
+        .zip-tech-choice-btn {
+            padding: 0.36rem 0.85rem;
+            border-radius: 8px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            background: rgba(15, 23, 42, 0.9) !important;
+            color: #cbd5e1 !important;
+            border: 1px solid rgba(148, 163, 184, 0.28) !important;
+            cursor: pointer;
+            transition: all 0.18s ease !important;
+        }
+        .zip-tech-choice-btn:hover {
+            border-color: rgba(148, 163, 184, 0.55) !important;
+            color: #ffffff !important;
+        }
+        .zip-tech-choice-btn.selected[data-choice-color="yellow"] {
+            border-color: #FFD400 !important;
+            background: rgba(255, 212, 0, 0.16) !important;
+            color: #FFD400 !important;
+            box-shadow: 0 0 10px rgba(255, 212, 0, 0.28) !important;
+        }
+        .zip-tech-choice-btn.selected[data-choice-color="blue"] {
+            border-color: #3B82F6 !important;
+            background: rgba(59, 130, 246, 0.2) !important;
+            color: #60A5FA !important;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.3) !important;
+        }
+        .zip-tech-choice-btn.selected[data-choice-color="green"] {
+            border-color: #22C55E !important;
+            background: rgba(34, 197, 94, 0.2) !important;
+            color: #4ADE80 !important;
+            box-shadow: 0 0 10px rgba(34, 197, 94, 0.3) !important;
+        }
 
         /* ===== RESULTS BOX ===== */
         .results-box {
             display: none; margin-top: 0.6rem;
-            background: #0a0f1c; border: 1px solid rgba(96,165,250,0.25);
+            background: #0f172a; border: 1px solid rgba(var(--accent-light-rgb), 0.25);
             border-radius: 12px; overflow: hidden;
         }
         .results-box.open { display: block; }
         .results-header {
             width: 100%; padding: 0.6rem 0.85rem;
-            background: rgba(96,165,250,0.08); border: none; border-radius: 0;
-            color: #60a5fa; font-size: 0.68rem; font-weight: 700;
+            background: rgba(var(--accent-light-rgb), 0.08); border: none; border-radius: 0;
+            color: var(--accent-light); font-size: 0.68rem; font-weight: 700;
             text-transform: uppercase; letter-spacing: 0.08em;
             cursor: pointer; display: flex; justify-content: space-between;
             align-items: center; font-family: inherit; transition: background 0.14s;
         }
-        .results-header:hover { background: rgba(96,165,250,0.15); transform: none; }
+        .results-header:hover { background: rgba(var(--accent-light-rgb), 0.15); transform: none; }
         .results-chevron { transition: transform 0.2s; font-size: 0.7rem; }
         .results-box.collapsed .results-chevron { transform: rotate(-90deg); }
         .results-body { padding: 0.7rem 0.85rem; max-height: 340px; overflow-y: auto; }
@@ -251,7 +599,7 @@
             gap: 0.7rem;
         }
         .results-column { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
-        .free-windows-header { color: #60a5fa; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.3rem; }
+        .free-windows-header { color: var(--accent-light); font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.3rem; }
         .busy-windows-header { color: #f59e0b; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.3rem; }
         .timeframe-item {
             background: #0f172a; border: 1px solid rgba(148,163,184,0.15);
@@ -260,16 +608,16 @@
         }
         .timeframe-item .time-range { font-size: 0.76rem; color: #e2e8f0; font-weight: 500; }
         .timeframe-item .set-btn {
-            background: #2563eb; color: white; border: none; border-radius: 7px;
+            background: #0e1f45; color: #e2e8f0; border: 1px solid rgba(30, 64, 175, 0.35); border-radius: 7px;
             padding: 0.3rem 0.6rem; font-size: 0.66rem; font-weight: 700;
             cursor: pointer; transition: background 0.14s; flex-shrink: 0;
         }
-        .timeframe-item .set-btn:hover { background: #1d4ed8; }
+        .timeframe-item .set-btn:hover { background: #142854; }
         .timeframe-item.busy-item { opacity: 0.7; border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.06); cursor: default; }
         .timeframe-item.busy-item .time-range { color: #fbbf24; font-weight: 600; }
         .loading-row { color: #94a3b8; font-size: 0.76rem; display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0; grid-column: 1 / -1; }
         .error-text { color: #f87171; font-size: 0.76rem; padding: 0.4rem 0; grid-column: 1 / -1; }
-        .empty-list { padding: 0.5rem; border-radius: 6px; background: #0b1120; text-align: center; color: #64748b; font-size: 0.72rem; }
+        .empty-list { padding: 0.5rem; border-radius: 6px; background: #0f172a; text-align: center; color: #64748b; font-size: 0.72rem; }
         .loading-spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-radius: 50%; border-top-color: #fff; animation: spin 1s ease-in-out infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -279,44 +627,54 @@
         .modal { background: #111827; border: 1px solid rgba(148,163,184,0.2); border-radius: 1.15rem; width: 100%; max-width: 500px; max-height: 80vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
         .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.1rem 0.6rem; border-bottom: 1px solid rgba(148,163,184,0.1); }
         .modal-header h2 { margin: 0; font-size: 0.95rem; }
-        .modal-close { background: #1e293b; border: none; border-radius: 50%; width: 26px; height: 26px; color: #e2e8f0; font-size: 0.95rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .modal-close { background: #0e1f45; border: none; border-radius: 50%; width: 26px; height: 26px; color: #e2e8f0; font-size: 0.95rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
         .modal-close:hover { background: #374151; transform: none; }
         .modal-body { overflow-y: auto; padding: 0.8rem 1.1rem 1rem; }
         .history-list { display: grid; gap: 0.65rem; }
         .history-item { border-radius: 0.85rem; background: #0f172a; border: 1px solid rgba(148, 163, 184, 0.1); padding: 0.8rem; cursor: pointer; transition: background-color 0.12s ease; position: relative; }
-        .history-item:hover { background: #1e293b; }
+        .history-item:hover { background: #0e1f45; }
         .history-item strong { display: block; margin-bottom: 0.25rem; color: #f8fafc; padding-right: 2rem; font-size: 0.85rem; }
         .history-item small { color: #94a3b8; font-size: 0.75rem; }
         .history-summary { white-space: pre-wrap; color: #94a3b8; font-size: 0.8rem; margin-top: 0.35rem; }
         .history-delete-btn { position: absolute; top: 0.55rem; right: 0.55rem; background: rgba(239,68,68,0.15); border: none; border-radius: 7px; color: #ef4444; cursor: pointer; padding: 0.25rem 0.35rem; font-size: 0.75rem; line-height: 1; transition: background 0.12s; }
         .history-delete-btn:hover { background: rgba(239,68,68,0.35); transform: none; }
-        .empty-history { padding: 1.3rem 0.8rem; border-radius: 0.9rem; background: #0b1120; text-align: center; color: #94a3b8; font-size: 0.85rem; }
+        .empty-history { padding: 1.3rem 0.8rem; border-radius: 0.9rem; background: #0f172a; text-align: center; color: #94a3b8; font-size: 0.85rem; }
         .modal-footer { padding: 0.6rem 1.1rem; border-top: 1px solid rgba(148,163,184,0.1); display: flex; justify-content: flex-end; }
+        .job-notes-header-actions { display: flex; align-items: center; gap: 0.5rem; }
+        .job-note-add-btn { width: 30px; height: 30px; padding: 0; border-radius: 50%; background: #2563eb; color: white; font-size: 1.2rem; line-height: 1; }
+        .job-note-form { display: grid; gap: 0.65rem; }
+        .job-note-form textarea { min-height: 140px; }
+        .job-note-actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+        .job-note-item { border-radius: 0.85rem; background: #0f172a; border: 1px solid rgba(148, 163, 184, 0.1); padding: 0.8rem; position: relative; }
+        .job-note-item small { color: #94a3b8; font-size: 0.75rem; }
+        .job-note-content { white-space: pre-wrap; overflow-wrap: anywhere; color: #cbd5e1; font-size: 0.85rem; margin-top: 0.45rem; padding-right: 4rem; }
+        .job-note-item-actions { position: absolute; top: 0.55rem; right: 0.55rem; display: flex; gap: 0.3rem; }
+        .job-note-item-actions button { padding: 0.25rem 0.4rem; font-size: 0.7rem; border-radius: 7px; }
 
         /* ===== AI CHAT ===== */
         .ai-chat-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 9999; align-items: center; justify-content: center; padding: 1rem; }
         .ai-chat-overlay.open { display: flex !important; }
         .ai-chat-box { background: #111827; border: 1px solid rgba(148,163,184,0.2); border-radius: 1.2rem; width: 100%; max-width: 450px; display: flex; flex-direction: column; box-shadow: 0 25px 70px rgba(0,0,0,0.6); overflow: hidden; max-height: 90vh; }
         .ai-chat-header { display: flex; align-items: center; gap: 0.55rem; padding: 0.85rem 1.05rem; border-bottom: 1px solid rgba(148,163,184,0.1); background: #0f172a; }
-        .ai-chat-header .ai-icon { width: 28px; height: 28px; background: linear-gradient(135deg, #2563eb, #7c3aed); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; flex-shrink: 0; }
+        .ai-chat-header .ai-icon { width: 28px; height: 28px; background: linear-gradient(135deg, var(--accent), var(--accent-grad-end)); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; flex-shrink: 0; }
         .ai-chat-header-text { flex: 1; }
         .ai-chat-header-text strong { display: block; font-size: 0.85rem; color: #f8fafc; }
         .ai-chat-header-text span { font-size: 0.65rem; color: #64748b; }
-        .ai-chat-close { background: #1e293b; border: none; border-radius: 50%; width: 26px; height: 26px; color: #e2e8f0; font-size: 0.9rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .ai-chat-close { background: #0e1f45; border: none; border-radius: 50%; width: 26px; height: 26px; color: #e2e8f0; font-size: 0.9rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
         .ai-chat-close:hover { background: #374151; transform: none; }
         .ai-chat-messages { flex: 1; overflow-y: auto; padding: 0.85rem 1.05rem; display: flex; flex-direction: column; gap: 0.6rem; min-height: 140px; max-height: 260px; }
         .ai-msg { max-width: 85%; padding: 0.6rem 0.8rem; border-radius: 0.85rem; font-size: 0.8rem; line-height: 1.4; }
-        .ai-msg.bot { background: #1e293b; color: #e2e8f0; border-bottom-left-radius: 3px; align-self: flex-start; }
+        .ai-msg.bot { background: #0e1f45; color: #e2e8f0; border-bottom-left-radius: 3px; align-self: flex-start; }
         .ai-msg.user { background: #2563eb; color: white; border-bottom-right-radius: 3px; align-self: flex-end; }
-        .ai-msg.loading { background: #1e293b; color: #64748b; align-self: flex-start; }
+        .ai-msg.loading { background: #0e1f45; color: #64748b; align-self: flex-start; }
         .ai-result-block { background: #0f172a; border: 1px solid rgba(96,165,250,0.3); border-radius: 0.85rem; padding: 0.75rem 0.85rem; align-self: flex-start; max-width: 90%; width: 90%; }
-        .ai-result-block .result-label { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.1em; color: #60a5fa; margin-bottom: 0.25rem; }
+        .ai-result-block .result-label { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.1em; color: #2563eb; margin-bottom: 0.25rem; }
         .ai-result-block .result-address { font-size: 0.85rem; color: #f8fafc; font-weight: 600; margin-bottom: 0.6rem; word-break: break-word; }
-        .use-address-btn { width: 100%; padding: 0.55rem 0.85rem; border-radius: 7px; border: none; background: linear-gradient(135deg, #2563eb, #7c3aed); color: white; font-size: 0.75rem; font-weight: 700; cursor: pointer; transition: opacity 0.14s; }
+        .use-address-btn { width: 100%; padding: 0.55rem 0.85rem; border-radius: 7px; border: none; background: linear-gradient(135deg, var(--accent), var(--accent-grad-end)); color: white; font-size: 0.75rem; font-weight: 700; cursor: pointer; transition: opacity 0.14s; }
         .use-address-btn:hover { opacity: 0.85; transform: none; }
         .ai-chat-input-row { display: flex; gap: 0.35rem; padding: 0.7rem 1.05rem; border-top: 1px solid rgba(148,163,184,0.1); background: #0f172a; }
-        .ai-chat-input { flex: 1; background: #1e293b; border: 1px solid rgba(148,163,184,0.15); border-radius: 9px; color: #e2e8f0; padding: 0.55rem 0.85rem; font-size: 0.8rem; outline: none; }
-        .ai-chat-input:focus { border-color: #60a5fa; box-shadow: none; }
+        .ai-chat-input { flex: 1; background: #0e1f45; border: 1px solid rgba(148,163,184,0.15); border-radius: 9px; color: #e2e8f0; padding: 0.55rem 0.85rem; font-size: 0.8rem; outline: none; }
+        .ai-chat-input:focus { border-color: #2563eb; box-shadow: none; }
         .ai-chat-send { padding: 0.55rem 0.95rem; border-radius: 9px; border: none; background: #2563eb; color: white; font-size: 0.75rem; font-weight: 700; cursor: pointer; transition: opacity 0.14s; flex-shrink: 0; }
         .ai-chat-send:hover { opacity: 0.85; transform: none; }
         .ai-chat-send:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -325,13 +683,13 @@
 
         /* ===== IN PROGRESS ===== */
         .in-progress-btn { position: relative; transition: all 0.2s ease; }
-        .in-progress-btn.has-items { border-color: rgba(37, 99, 235, 0.6) !important; animation: glowPulse 2.2s ease-in-out infinite; color: #60a5fa !important; }
-        @keyframes glowPulse { 0%, 100% { box-shadow: 0 0 8px rgba(37, 99, 235, 0.45), 0 0 18px rgba(37, 99, 235, 0.15); } 50% { box-shadow: 0 0 18px rgba(37, 99, 235, 0.75), 0 0 38px rgba(37, 99, 235, 0.35), 0 0 55px rgba(37, 99, 235, 0.15); } }
+        .in-progress-btn.has-items { border-color: rgba(30, 64, 175, 0.6) !important; color: #e2e8f0 !important; }
+        @keyframes glowPulse { 0%, 100% { box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.45), 0 0 18px rgba(var(--accent-rgb), 0.15); } 50% { box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.75), 0 0 38px rgba(var(--accent-rgb), 0.35), 0 0 55px rgba(var(--accent-rgb), 0.15); } }
         .progress-badge { position: absolute; top: -7px; right: -7px; background: #ef4444; color: #fff; font-size: 0.65rem; font-weight: 800; min-width: 20px; height: 20px; border-radius: 999px; display: flex; align-items: center; justify-content: center; padding: 0 5px; line-height: 1; box-shadow: 0 2px 8px rgba(239, 68, 68, 0.45); pointer-events: none; transition: transform 0.2s ease, opacity 0.2s ease; }
         .progress-badge.hidden-badge { transform: scale(0.4); opacity: 0; }
 
-        .save-progress-btn { padding: 0.7rem 0.85rem; font-size: 0.75rem; border-radius: 999px; background: transparent; border: 1px solid rgba(148, 163, 184, 0.25); color: #94a3b8; font-weight: 700; cursor: pointer; transition: all 0.14s ease; display: flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
-        .save-progress-btn:hover { background: #1e293b; color: #e2e8f0; border-color: #60a5fa; transform: translateY(-1px); }
+        .save-progress-btn { padding: 0.7rem 0.85rem; font-size: 0.82rem; border-radius: 999px; background: #0e1f45; border: 1px solid rgba(30, 64, 175, 0.35); color: #e2e8f0; font-weight: 700; cursor: pointer; transition: all 0.14s ease; display: flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+        .save-progress-btn:hover { background: #142854; color: #e2e8f0; transform: translateY(-1px); }
         .header-links {
     display: flex;
     gap: 0.5rem;
@@ -359,23 +717,15 @@
     height: 100%;
     object-fit: contain;
     display: block;
-    .header-links a {
-    /* ...mövcud kod... */
-    transition: background 0.15s ease, transform 0.15s ease;
-}
-.header-links a:hover {
-    background: rgba(148, 163, 184, 0.14);
-    transform: translateY(-1px);
-}
 }
 .quick-save-btn {
-    padding: 0.65rem 1.2rem;
-    font-size: 0.9rem;
+    padding: 0.7rem 0.9rem;
+    font-size: 0.82rem;
     font-weight: 700;
     border-radius: 999px;
-    background: #2563eb;
-    color: white;
-    border: none;
+    background: #0e1f45;
+    color: #e2e8f0;
+    border: 1px solid rgba(30, 64, 175, 0.35);
     cursor: pointer;
     transition: all 0.14s ease;
     display: inline-flex;
@@ -383,29 +733,86 @@
     gap: 0.35rem;
 }
 .quick-save-btn:hover {
-    background: #2563eb;
+    background: #142854;
     transform: translateY(-1px);
 }
-        /* ===== RUN BUTTON — BLUE GLOW ===== */
+        /* ===== RUN BUTTON (MATCHES OTHER DARK NAVY BUTTONS, NO GLOW) ===== */
         .run-glow-btn {
-            padding: 0.75rem 1.3rem;
-            background: linear-gradient(135deg, #2563eb, #3b82f6);
-            color: white;
-            border: none;
+            padding: 0.7rem 1.1rem;
+            background: #0e1f45;
+            color: #e2e8f0;
+            border: 1px solid rgba(30, 64, 175, 0.35);
             border-radius: 999px;
-            font-weight: 800;
-            font-size: 0.85rem;
-            letter-spacing: 0.08em;
+            font-weight: 700;
+            font-size: 0.82rem;
+            letter-spacing: 0.04em;
             cursor: pointer;
             font-family: inherit;
-            animation: runPulse 2.2s ease-in-out infinite;
-            transition: transform 0.14s ease;
+            box-shadow: none;
+            animation: none;
+            transition: transform 0.14s ease, background-color 0.14s ease;
         }
-        .run-glow-btn:hover { transform: translateY(-2px); }
-        .run-glow-btn:disabled { opacity: 0.5; cursor: not-allowed; animation: none; }
-        @keyframes runPulse {
-            0%,100% { box-shadow: 0 0 10px rgba(37,99,235,0.5), 0 0 22px rgba(37,99,235,0.25); }
-            50%     { box-shadow: 0 0 22px rgba(37,99,235,0.85), 0 0 45px rgba(37,99,235,0.45), 0 0 65px rgba(59,130,246,0.25); }
+        .run-glow-btn:hover { background: #142854; transform: translateY(-1px); }
+        .run-glow-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    
+        /* ===== IPHONE LIQUID GLASS BUTTONS ===== */
+        .copy-field-btn,
+        .primary,
+        .secondary,
+        .ghost,
+        .danger-ghost,
+        .save-progress-btn,
+        .quick-save-btn,
+        .run-glow-btn,
+        .fetch-mini-btn,
+        .address-ai-btn,
+        .voice-toggle-btn,
+        .timeframe-item .set-btn,
+        .quick-action-btn {
+            background: linear-gradient(180deg, rgba(43, 55, 75, 0.58) 0%, rgba(24, 33, 47, 0.85) 100%) !important;
+            border: 1px solid rgba(148, 163, 184, 0.22) !important;
+            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.16), inset 0 -1px 2px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+            backdrop-filter: blur(14px) saturate(140%);
+            -webkit-backdrop-filter: blur(14px) saturate(140%);
+            color: #e2e8f0 !important;
+            transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+        }
+        .copy-field-btn:hover,
+        .primary:hover,
+        .secondary:hover,
+        .ghost:hover,
+        .danger-ghost:hover,
+        .save-progress-btn:hover,
+        .quick-save-btn:hover,
+        .run-glow-btn:hover,
+        .fetch-mini-btn:hover,
+        .address-ai-btn:hover,
+        .voice-toggle-btn:hover,
+        .timeframe-item .set-btn:hover,
+        .quick-action-btn:hover {
+            background: linear-gradient(180deg, rgba(55, 70, 94, 0.72) 0%, rgba(30, 41, 59, 0.92) 100%) !important;
+            border-color: rgba(148, 163, 184, 0.38) !important;
+            box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.26), inset 0 -1px 2px rgba(0, 0, 0, 0.6), 0 6px 16px rgba(0, 0, 0, 0.45) !important;
+            transform: translateY(-1px);
+        }
+        .copy-field-btn:active,
+        .primary:active,
+        .secondary:active,
+        .ghost:active,
+        .danger-ghost:active,
+        .save-progress-btn:active,
+        .quick-save-btn:active,
+        .run-glow-btn:active,
+        .fetch-mini-btn:active,
+        .address-ai-btn:active,
+        .voice-toggle-btn:active,
+        .timeframe-item .set-btn:active,
+        .quick-action-btn:active {
+            transform: translateY(0) scale(0.98);
+        }
+        .header-links a {
+            background: #111827 !important;
+            overflow: hidden;
         }
     </style>
 </head>
@@ -413,10 +820,11 @@
 <div class="app-shell">
     <header>
         <div>
-            <h1>Welcome Nate ! 🎸</h1>
+            <h1>hey natee 🎸</h1>
             <p>let's make some appointments :3</p>
         </div>
         <div class="header-links">
+    <span id="launcherStatus" class="launcher-status" title="Launcher status (127.0.0.1:5000)">Ready</span>
     <a href="https://www.google.com/maps" target="_blank" rel="noopener" title="Google Maps">
         <img src="maps.jpg" alt="Maps">
     </a>
@@ -440,8 +848,14 @@
                         <div class="input-row">
                             <button type="button" class="copy-field-btn" id="copyFirstNameBtn">First</button>
                             <button type="button" class="copy-field-btn" id="copyLastNameBtn">Last</button>
-                            <input id="firstName" placeholder="First name" data-next="lastName">
-                            <input id="lastName" placeholder="Last name" data-next="phoneInput">
+                            <div class="mui-field-wrap">
+                                <input id="firstName" placeholder=" " data-next="lastName" autocomplete="off">
+                                <label for="firstName" class="mui-floating-label">First name</label>
+                            </div>
+                            <div class="mui-field-wrap">
+                                <input id="lastName" placeholder=" " data-next="phoneInput" autocomplete="off">
+                                <label for="lastName" class="mui-floating-label">Last name</label>
+                            </div>
                         </div>
                     </div>
 
@@ -449,7 +863,12 @@
                     <div class="field">
                         <div class="input-row">
                             <button type="button" class="copy-field-btn" id="copyPhoneBtn">Copy</button>
-                            <input id="phoneInput" type="text" placeholder="Type your number" data-next="address">
+                            <div class="mui-phone-wrap" id="muiPhoneWrap">
+                                <div class="mui-phone-backdrop" id="phoneMaskBackdrop"><span class="ghost-typed" id="phoneMaskTyped"></span><span class="ghost-hint" id="phoneMaskHint"></span></div>
+                                <input id="phoneInput" type="text" placeholder=" " data-next="address" autocomplete="off" inputmode="tel">
+                                <label for="phoneInput" class="mui-floating-label">Mobile phone</label>
+                            </div>
+                            <span id="phoneRegionPill" class="region-pill" title="Detected area from phone"></span>
                         </div>
                     </div>
 
@@ -457,15 +876,24 @@
                     <div class="field">
                         <div class="address-wrapper">
                             <button type="button" class="copy-field-btn" id="copyAddressBtn">Copy</button>
-                            <input id="address" placeholder="Full address" data-next="deviceProblem">
+                            <div class="ghost-wrap single-line">
+                                <div class="ghost-backdrop" id="addressGhostBackdrop"><span class="ghost-typed" id="addressGhostTyped"></span><span class="ghost-hint" id="addressGhostHint"></span></div>
+                                <input id="address" placeholder=" " data-next="deviceProblem" autocomplete="off">
+                                <label for="address" class="mui-floating-label">Full address</label>
+                                <div class="places-dropdown" id="addressPlacesDropdown"></div>
+                            </div>
                             <button type="button" class="address-ai-btn" id="openAiChatBtn" title="AI address helper">✦</button>
                         </div>
                     </div>
 
                     <!-- Issue Description -->
-                    <div class="field">
-                        <label>Issue Description</label>
-                        <textarea id="deviceProblem" placeholder="Describe the issue" rows="3"></textarea>
+                    <div class="field" style="position:relative;">
+                        <div class="ghost-wrap">
+                            <div class="ghost-backdrop" id="issueGhostBackdrop"><span class="ghost-typed" id="issueGhostTyped"></span><span class="ghost-hint" id="issueGhostHint"></span></div>
+                            <textarea id="deviceProblem" placeholder=" " rows="3"></textarea>
+                            <label for="deviceProblem" class="mui-floating-label">Issue description</label>
+                            <div class="issue-hover-menu" id="issueHoverMenu"></div>
+                        </div>
                     </div>
 
                     <!-- Toggles -->
@@ -500,7 +928,10 @@
                     <div class="internal-note-field" id="internalNoteField">
                         <div class="input-row">
                             <button type="button" class="copy-field-btn" style="min-width:4.5rem;padding:0.7rem 0.8rem;" id="copyNoteBtn">Copy</button>
-                            <textarea id="note" placeholder="Add an internal note"></textarea>
+                            <div class="mui-field-wrap">
+                                <textarea id="note" placeholder=" "></textarea>
+                                <label for="note" class="mui-floating-label">Internal note</label>
+                            </div>
                         </div>
                         <div class="note-quick-actions">
                             <button type="button" class="quick-action-btn" id="callBeforeBtn">Call before arrival</button>
@@ -510,14 +941,20 @@
                     <div class="internal-note-field" id="modelField">
                         <div class="input-row">
                             <button type="button" class="copy-field-btn" style="min-width:4.5rem;padding:0.7rem 0.8rem;" id="copyModelBtn">Copy</button>
-                            <input type="text" id="modelNumber" placeholder="Model number" />
+                            <div class="mui-field-wrap">
+                                <input type="text" id="modelNumber" placeholder=" " autocomplete="off" />
+                                <label for="modelNumber" class="mui-floating-label">Model number</label>
+                            </div>
                         </div>
                     </div>
 
                     <div class="internal-note-field" id="emailField">
                         <div class="input-row">
                             <button type="button" class="copy-field-btn" style="min-width:4.5rem;padding:0.7rem 0.8rem;" id="copyEmailBtn">Copy</button>
-                            <input type="text" id="emailInput" placeholder="Email address" />
+                            <div class="mui-field-wrap">
+                                <input type="text" id="emailInput" placeholder=" " autocomplete="off" />
+                                <label for="emailInput" class="mui-floating-label">Email address</label>
+                            </div>
                         </div>
                     </div>
 
@@ -534,13 +971,13 @@
                     </div>
 
                                        <!-- Voice (bottom) -->
-                    <button id="voicePanelToggle" class="voice-toggle-btn">🎙️ Voice Input</button>
+                    <button id="voicePanelToggle" class="voice-toggle-btn">Voice Input</button>
                     <div id="voicePanel" class="voice-inline-panel">
                         <div id="voiceTranscript" class="voice-transcript">Live transcript will appear here...</div>
                         <div class="voice-controls">
-                            <button id="voiceStartBtn" class="voice-btn voice-btn-primary">🎤 Start</button>
-                            <button id="voiceApplyBtn" class="voice-btn voice-btn-success">✓ Apply</button>
-                            <button id="voiceClearBtn" class="voice-btn voice-btn-danger">🗑️ Clear</button>
+                            <button id="voiceStartBtn" class="voice-btn voice-btn-primary">Start</button>
+                            <button id="voiceApplyBtn" class="voice-btn voice-btn-success">Apply</button>
+                            <button id="voiceClearBtn" class="voice-btn voice-btn-danger">Clear</button>
                         </div>
                     </div>
 
@@ -576,6 +1013,7 @@
                         <label>Tech</label>
                         <select id="techSelect">
                             <option value="">None selected</option>
+                            <option value="Edem">Edem</option>
                             <option value="Emin">Emin</option>
                             <option value="Fateh">Tony</option>
                             <option value="Fuad">Frank</option>
@@ -600,14 +1038,23 @@
                                 <option value="Saturday">Saturday</option>
                                 <option value="Sunday">Sunday</option>
                             </select>
-                            <button id="availFetchBtn" class="fetch-mini-btn">🔍 Fetch</button>
+                            <select id="availTechSelect" title="Select a technician to skip Maps and fetch directly from Smart Assign">
+                                <option value="" selected>Maps (Tech)</option>
+                                <option value="Edem Sary">Edem</option>
+                                <option value="Emin Mammad">Emin</option>
+                                <option value="Tony Ali">Tony</option>
+                                <option value="George Muradi">Gudrat</option>
+                                <option value="Sharif Aa">Sharif</option>
+                            </select>
+                            <button id="availFetchBtn" class="fetch-mini-btn">Fetch</button>
                         </div>
+                        <div class="zip-tech-choices" id="zipTechChoices" role="radiogroup" aria-label="Technician choices"></div>
                     </div>
 
                     <!-- Results box -->
                     <div class="results-box" id="resultsBox">
                         <button type="button" class="results-header" id="resultsHeader">
-                            <span id="resultsLabel">📋 Availability Results</span>
+                            <span id="resultsLabel">Availability Results</span>
                             <span class="results-chevron">▼</span>
                         </button>
                         <div class="results-body" id="resultsBody">
@@ -621,19 +1068,20 @@
             <!-- ===== BOX 3: BOTTOM ACTIONS ===== -->
             <div class="section-box" style="padding: 0.8rem;">
                 <div class="button-row">
-                    <button class="primary" id="copyAllBtn">Copy all</button>
-                    <button class="quick-save-btn" id="quickSaveBtn">Save</button>
+                    <button class="primary" id="copyAllBtn" title="Shortcut: Ctrl+Shift+C">Copy all</button>
+                    <button class="quick-save-btn" id="quickSaveBtn" title="Shortcut: Ctrl+S">Save</button>
                     <button class="secondary" id="historyBtn">History</button>
-                    <button class="ghost" id="clearBtn">Clear & Save</button>
+                    <button class="ghost" id="jobNotesBtn">Notes</button>
                     <button class="danger-ghost" id="clearOnlyBtn">Clear</button>
                     <button class="ghost in-progress-btn" id="inProgressBtn">
                         In Progress
                         <span class="progress-badge hidden-badge" id="progressBadge">0</span>
                     </button>
-                    <button class="save-progress-btn" id="saveToProgressBtn" title="Save current to In Progress">
+                    <button class="save-progress-btn" id="saveToProgressBtn" title="Save current to In Progress (Alt+N)">
                         <span style="font-size:1.1rem;">+</span> Save
                     </button>
-                    <button class="run-glow-btn" id="runBtn">▶ RUN <span style="opacity:0.7; font-size:0.68rem; font-weight:600; letter-spacing:0;"></span></button>
+                    <button class="run-glow-btn" id="runBtn" title="Shortcut: Ctrl+B">RUN <span style="opacity:0.7; font-size:0.68rem; font-weight:600; letter-spacing:0;"></span></button>
+                    <button class="run-glow-btn" id="housecallRunBtn" title="Run Housecall Pro Automation">Housecall Pro</button>
                 </div>
             </div>
 
@@ -658,11 +1106,48 @@
     </div>
 </div>
 
+<!-- Job Notes Modal -->
+<div class="modal-overlay" id="jobNotesModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2>Notes</h2>
+            <div class="job-notes-header-actions">
+                <button class="job-note-add-btn" type="button" id="newJobNoteBtn" aria-label="Add note" title="Add note">+</button>
+                <button class="modal-close" id="jobNotesCloseBtn" aria-label="Close notes">✕</button>
+            </div>
+        </div>
+        <div class="modal-body">
+            <div id="jobNotesList" class="history-list">
+                <div class="empty-history">No job notes yet.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="jobNoteEditorModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2 id="jobNoteEditorTitle">New note</h2>
+            <button class="modal-close" id="jobNoteEditorCloseBtn" aria-label="Close note editor">✕</button>
+        </div>
+        <form class="modal-body job-note-form" id="jobNoteForm">
+            <div class="field">
+                <label for="jobNoteContent">Note</label>
+                <textarea id="jobNoteContent" maxlength="5000" placeholder="Write something to remember..."></textarea>
+            </div>
+            <div class="job-note-actions">
+                <button class="ghost" type="button" id="cancelJobNoteBtn">Cancel</button>
+                <button class="primary" type="submit" id="saveJobNoteBtn">Save note</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- In Progress Modal -->
 <div class="modal-overlay" id="inProgressModal">
     <div class="modal">
         <div class="modal-header">
-            <h2>📋 In Progress</h2>
+            <h2>In Progress</h2>
             <button class="modal-close" id="inProgressModalCloseBtn">✕</button>
         </div>
         <div class="modal-body">
@@ -707,11 +1192,17 @@
 (function() {
     const STORAGE_KEY = 'serviceHistory';
     const IN_PROGRESS_KEY = 'inProgressAppointments';
+    const JOB_NOTES_KEY = 'serviceJobNotes';
 
     function getHistoryFromStorage() {
         try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch (e) { return []; }
     }
     function saveHistoryToStorage(arr) { localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); }
+
+    function getJobNotesFromStorage() {
+        try { return JSON.parse(localStorage.getItem(JOB_NOTES_KEY)) || []; } catch (e) { return []; }
+    }
+    function saveJobNotesToStorage(arr) { localStorage.setItem(JOB_NOTES_KEY, JSON.stringify(arr)); }
 
     function getInProgressFromStorage() {
         try { return JSON.parse(localStorage.getItem(IN_PROGRESS_KEY)) || []; } catch (e) { return []; }
@@ -758,7 +1249,8 @@
         'Fateh':  'Tony',
         'Gudrat': 'Gudrat',
         'Emin':   'Emin',
-        'Sharif': 'Sharif'
+        'Sharif': 'Sharif',
+        'Edem':   'Edem Sary'
     };
 
     function getTechForSelenium() {
@@ -766,8 +1258,43 @@
         return techToSeleniumMap[internalName] || internalName;
     }
 
-    // ====== Filled-state detection ======
-        function updateLeftBoxState() {
+    // ====== Filled-state detection & Smart Field Cues (#2) ======
+    function setFieldCue(el, isValid, hasValue) {
+        if (!el) return;
+        el.classList.toggle('field-valid', Boolean(hasValue && isValid));
+        el.classList.toggle('field-incomplete', Boolean(hasValue && !isValid));
+    }
+
+    function formatPhoneUs(raw) {
+        let digits = String(raw || '').replace(/\D/g, '');
+        if (digits.length === 11 && digits.startsWith('1')) {
+            digits = digits.slice(1);
+        }
+        if (digits.length === 10) {
+            return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+        }
+        return raw;
+    }
+
+    ui.phoneInput.addEventListener('blur', () => {
+        const formatted = formatPhoneUs(ui.phoneInput.value);
+        if (formatted !== ui.phoneInput.value) {
+            ui.phoneInput.value = formatted;
+            updateLeftBoxState();
+        }
+    });
+    ui.phoneInput.addEventListener('paste', () => {
+        setTimeout(() => {
+            const formatted = formatPhoneUs(ui.phoneInput.value);
+            if (formatted !== ui.phoneInput.value) {
+                ui.phoneInput.value = formatted;
+            }
+            updateLeftBoxState();
+        }, 0);
+    });
+
+    function updateLeftBoxState() {
+        if (typeof updatePhoneSmartState === 'function') updatePhoneSmartState();
         const f = ui.firstName.value.trim();
         const l = ui.lastName.value.trim();
         const p = ui.phoneInput.value.trim();
@@ -775,20 +1302,30 @@
         const d = ui.deviceProblem.value.trim();
         const s = ui.sc.value.trim();
 
-        // Phone: yalnız rəqəmləri say (mötərizə, tire və s. nəzərə almasın)
-        const phoneDigits = p.replace(/\D/g, '');
+        let phoneDigits = p.replace(/\D/g, '');
+        if (phoneDigits.length === 11 && phoneDigits.startsWith('1')) {
+            phoneDigits = phoneDigits.slice(1);
+        }
 
-        // Bütün şərtlər ödənməlidir:
-        const ok =
-            f.length >= 3 &&          // First name ən azı 3 hərf
-            l.length >= 1 &&          // Last name ən azı 1 hərf
-            phoneDigits.length === 10 &&  // Telefon tam 10 rəqəm
-            a.length > 0 &&           // Address boş olmamalı
-            d.length >= 5 &&          // Device problem ən azı 5 hərf
-            s.length > 0;             // SC boş olmamalı
+        const fOk = f.length >= 2;
+        const lOk = l.length >= 1;
+        const pOk = phoneDigits.length === 10;
+        const aOk = a.length > 0;
+        const dOk = d.length >= 5;
+        const sOk = s.length > 0;
+
+        setFieldCue(ui.firstName, fOk, f.length > 0);
+        setFieldCue(ui.lastName, lOk, l.length > 0);
+        setFieldCue(ui.phoneInput, pOk, p.length > 0);
+        setFieldCue(ui.address, aOk, a.length > 0);
+        setFieldCue(ui.deviceProblem, dOk, d.length > 0);
+
+        const ok = fOk && lOk && pOk && aOk && dOk && sOk;
 
         if (ok) leftBox.classList.add('filled');
         else leftBox.classList.remove('filled');
+
+        if (typeof saveDraftToStorage === 'function') saveDraftToStorage();
     }
         function updateRightBoxState() {
         const day = ui.daySelect.value;
@@ -804,6 +1341,7 @@
 
         if (ok) rightBox.classList.add('filled');
         else rightBox.classList.remove('filled');
+        if (typeof saveDraftToStorage === 'function') saveDraftToStorage();
     }
 
         [ui.firstName, ui.lastName, ui.phoneInput, ui.address, ui.deviceProblem, ui.sc].forEach(el => {
@@ -843,7 +1381,7 @@
 
     ui.techSelect.addEventListener('change', () => {
         if (ui.techSelect.value === 'Sharif') {
-            showToast('⚠️ Sharif is on West Coast time. Make sure you chose the right timeframe!');
+            showToast('Sharif is on West Coast time. Make sure you chose the right timeframe!');
         }
     });
 
@@ -864,7 +1402,7 @@
         modelField.classList.toggle('visible', modelToggle.checked);
     });
     document.getElementById('copyModelBtn').addEventListener('click', () => {
-        copyText(ui.modelNumber.value, 'Model number');
+        copyText(ui.modelNumber.value, 'Model number', document.getElementById('copyModelBtn'));
     });
 
     const emailToggle = document.getElementById('emailToggle');
@@ -873,12 +1411,16 @@
         emailField.classList.toggle('visible', emailToggle.checked);
     });
     document.getElementById('copyEmailBtn').addEventListener('click', () => {
-        copyText(ui.emailInput.value, 'Email');
+        copyText(ui.emailInput.value, 'Email', document.getElementById('copyEmailBtn'));
     });
 
     document.querySelectorAll('input[data-next]').forEach(input => {
         input.addEventListener('keydown', e => {
             if (e.key === 'Enter') {
+                if (input.id === 'address' && typeof window._acceptAddressGhost === 'function' && window._acceptAddressGhost()) {
+                    e.preventDefault();
+                    return;
+                }
                 e.preventDefault();
                 const next = document.getElementById(input.dataset.next);
                 if (next) next.focus();
@@ -893,9 +1435,17 @@
         window.toastTimer = setTimeout(() => ui.toast.classList.remove('show'), 1600);
     }
 
-    function copyText(value, label) {
+    function flashCopiedBtn(btn) {
+        if (!btn) return;
+        btn.classList.add('copied-flash');
+        clearTimeout(btn._flashTimer);
+        btn._flashTimer = setTimeout(() => btn.classList.remove('copied-flash'), 800);
+    }
+
+    function copyText(value, label, btnEl) {
         const text = String(value || '').trim();
         if (!text) { showToast(`${label} is empty`); return; }
+        flashCopiedBtn(btnEl);
         navigator.clipboard.writeText(text).then(() => showToast(`Copied ${label}`)).catch(() => {
             const ta = document.createElement('textarea');
             ta.value = text; document.body.appendChild(ta); ta.select();
@@ -988,6 +1538,7 @@
             startTime: ui.startTime.value,
             endTime: ui.endTime.value,
             sc: ui.sc.value,
+            serviceType: ui.serviceType.value,
             tech: ui.techSelect.value,
             note: ui.note.value.trim(),
             summary: buildText()
@@ -1016,7 +1567,7 @@
         }
         ui.historyList.innerHTML = history.map(item => `
             <div class="history-item" data-id="${item.id}">
-                <button class="history-delete-btn" data-delete-id="${item.id}">🗑</button>
+                <button class="history-delete-btn" data-delete-id="${item.id}">×</button>
                 <strong>${escapeHtml(item.fullName)}</strong>
                 <small>${escapeHtml(item.timestamp)}</small>
                 <div class="history-summary">${escapeHtml(item.summary)}</div>
@@ -1106,16 +1657,18 @@
         modelField.classList.remove('visible');
         emailToggle.checked = false;
         emailField.classList.remove('visible');
+        availZipInput.value = '';
+        if (typeof availTechSelect !== 'undefined' && availTechSelect) availTechSelect.value = '';
+        try { localStorage.removeItem('serviceCurrentDraft'); } catch (e) {}
+        if (typeof updatePhoneSmartState === 'function') updatePhoneSmartState();
+        if (typeof renderIssueChips === 'function') renderIssueChips();
+        if (typeof updatePhoneSmartState === 'function') updatePhoneSmartState();
+        if (typeof syncZipFromAddress === 'function') syncZipFromAddress(ui.address.value);
+        if (typeof renderIssueChips === 'function') renderIssueChips();
         updateScPreview();
         updateSelectedDateDisplay();
         updateLeftBoxState();
         updateRightBoxState();
-    }
-
-    async function clearAndSave() {
-        if (!(await saveNote())) return;
-        clearFields();
-        showToast('Saved & cleared');
     }
 
     async function copyAll() {
@@ -1149,8 +1702,11 @@
         ui.startTime.value = item.startTime || '9:00 AM';
         ui.endTime.value = item.endTime || '12:00 PM';
         ui.sc.value = item.sc || '99';
+        if (item.serviceType) ui.serviceType.value = item.serviceType;
         ui.techSelect.value = item.tech || '';
         ui.note.value = item.note || '';
+        if (typeof updatePhoneSmartState === 'function') updatePhoneSmartState();
+        if (typeof syncZipFromAddress === 'function') syncZipFromAddress(ui.address.value);
         updateScPreview();
         updateSelectedDateDisplay();
         updateLeftBoxState();
@@ -1179,11 +1735,11 @@
         }
         const sorted = items.slice().reverse();
         inProgressModalList.innerHTML = sorted.map(item => {
-            const dayInfo = item.day ? `<div>📅 ${escapeHtml(item.day)} | 🕒 ${escapeHtml(item.startTime)} - ${escapeHtml(item.endTime)}</div>` : '';
-            const addressInfo = item.address ? `<div>📍 ${escapeHtml(item.address)}</div>` : '';
+            const dayInfo = item.day ? `<div>${escapeHtml(item.day)} | ${escapeHtml(item.startTime)} - ${escapeHtml(item.endTime)}</div>` : '';
+            const addressInfo = item.address ? `<div>${escapeHtml(item.address)}</div>` : '';
             return `
             <div class="history-item" data-id="${item.id}">
-                <button class="history-delete-btn" data-delete-id="${item.id}">🗑</button>
+                <button class="history-delete-btn" data-delete-id="${item.id}">×</button>
                 <strong>${escapeHtml(item.fullName || 'Unnamed')}</strong>
                 <small>${escapeHtml(item.timestamp || '')}</small>
                 ${dayInfo}
@@ -1267,6 +1823,118 @@
 
     document.getElementById('historyBtn').addEventListener('click', () => { loadHistory(); openModal(); });
     document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+    const jobNotesModal = document.getElementById('jobNotesModal');
+    const jobNoteEditorModal = document.getElementById('jobNoteEditorModal');
+    const jobNoteForm = document.getElementById('jobNoteForm');
+    const jobNoteContent = document.getElementById('jobNoteContent');
+    const jobNotesList = document.getElementById('jobNotesList');
+    const saveJobNoteBtn = document.getElementById('saveJobNoteBtn');
+    const jobNoteEditorTitle = document.getElementById('jobNoteEditorTitle');
+    let currentJobNoteId = null;
+
+    function openJobNoteEditor(note = null) {
+        currentJobNoteId = note ? note.id : null;
+        jobNoteContent.value = note ? (note.content || note.title || '') : '';
+        jobNoteEditorTitle.textContent = note ? 'Edit note' : 'New note';
+        saveJobNoteBtn.textContent = note ? 'Save changes' : 'Save note';
+        jobNoteEditorModal.classList.add('open');
+        jobNoteContent.focus();
+    }
+
+    function renderJobNotes() {
+        const notes = getJobNotesFromStorage().slice().reverse();
+        if (!notes.length) {
+            jobNotesList.innerHTML = '<div class="empty-history">No saved notes yet. Tap + to add one.</div>';
+            return;
+        }
+        jobNotesList.innerHTML = notes.map(note => `
+            <article class="job-note-item" data-id="${escapeHtml(note.id)}">
+                <div class="job-note-item-actions">
+                    <button class="ghost" type="button" data-edit-note="${escapeHtml(note.id)}" aria-label="Edit note">Edit</button>
+                    <button class="danger-ghost" type="button" data-delete-note="${escapeHtml(note.id)}" aria-label="Delete note">×</button>
+                </div>
+                <small>${escapeHtml(note.timestamp)}</small>
+                <div class="job-note-content">${escapeHtml(note.content || note.title || '')}</div>
+            </article>
+        `).join('');
+
+        jobNotesList.querySelectorAll('[data-edit-note]').forEach(button => {
+            button.addEventListener('click', () => {
+                const note = getJobNotesFromStorage().find(item => String(item.id) === button.dataset.editNote);
+                if (!note) return;
+                openJobNoteEditor(note);
+            });
+        });
+        jobNotesList.querySelectorAll('[data-delete-note]').forEach(button => {
+            button.addEventListener('click', () => {
+                if (!confirm('Delete this job note?')) return;
+                const notes = getJobNotesFromStorage().filter(item => String(item.id) !== button.dataset.deleteNote);
+                try {
+                    saveJobNotesToStorage(notes);
+                    renderJobNotes();
+                    showToast('Job note deleted');
+                } catch (err) {
+                    showToast('Could not delete job note');
+                }
+            });
+        });
+    }
+
+    function closeJobNotesModal() { jobNotesModal.classList.remove('open'); }
+
+    document.getElementById('jobNotesBtn').addEventListener('click', () => {
+        renderJobNotes();
+        jobNotesModal.classList.add('open');
+    });
+    document.getElementById('jobNotesCloseBtn').addEventListener('click', closeJobNotesModal);
+    jobNotesModal.addEventListener('click', event => {
+        if (event.target === jobNotesModal) closeJobNotesModal();
+    });
+    document.getElementById('newJobNoteBtn').addEventListener('click', () => openJobNoteEditor());
+    document.getElementById('jobNoteEditorCloseBtn').addEventListener('click', () => jobNoteEditorModal.classList.remove('open'));
+    document.getElementById('cancelJobNoteBtn').addEventListener('click', () => jobNoteEditorModal.classList.remove('open'));
+    jobNoteEditorModal.addEventListener('click', event => {
+        if (event.target === jobNoteEditorModal) jobNoteEditorModal.classList.remove('open');
+    });
+    jobNoteForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const content = jobNoteContent.value.trim();
+        if (!content) {
+            showToast('Write a note first');
+            return;
+        }
+
+        const isEditing = Boolean(currentJobNoteId);
+        const notes = getJobNotesFromStorage();
+        const timestamp = new Date().toLocaleString('en-US', { dateStyle:'medium', timeStyle:'short' });
+        if (currentJobNoteId) {
+            const note = notes.find(item => String(item.id) === String(currentJobNoteId));
+            if (!note) {
+                showToast('Job note no longer exists');
+                resetJobNoteEditor();
+                renderJobNotes();
+                return;
+            }
+            note.content = content;
+            delete note.title;
+            note.timestamp = timestamp;
+        } else {
+            notes.push({
+                id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+                content,
+                timestamp
+            });
+        }
+        try {
+            saveJobNotesToStorage(notes);
+            renderJobNotes();
+            jobNoteEditorModal.classList.remove('open');
+            showToast(isEditing ? 'Job note updated' : 'Job note added');
+        } catch (err) {
+            showToast('Could not save job note');
+        }
+    });
+
     document.getElementById('clearAllHistoryBtn').addEventListener('click', async () => {
         if (confirm('Clear all saved notes?')) {
             saveHistoryToStorage([]);
@@ -1275,14 +1943,13 @@
             showToast('History cleared');
         }
     });
-    document.getElementById('clearBtn').addEventListener('click', clearAndSave);
-    document.getElementById('copyAllBtn').addEventListener('click', copyAll);
+    document.getElementById('copyAllBtn').addEventListener('click', (e) => { flashCopiedBtn(e.currentTarget); copyAll(); });
     document.getElementById('quickSaveBtn').addEventListener('click', quickSaveOnly);
-    document.getElementById('copyFirstNameBtn').addEventListener('click', () => copyNamePart('first'));
-    document.getElementById('copyLastNameBtn').addEventListener('click', () => copyNamePart('last'));
-    document.getElementById('copyPhoneBtn').addEventListener('click', () => copyText(getPhoneNumber(), 'Phone'));
-    document.getElementById('copyAddressBtn').addEventListener('click', () => copyText(ui.address.value, 'Address'));
-    document.getElementById('copyNoteBtn').addEventListener('click', () => copyText(ui.note.value, 'Note'));
+    document.getElementById('copyFirstNameBtn').addEventListener('click', (e) => { flashCopiedBtn(e.currentTarget); copyNamePart('first'); });
+    document.getElementById('copyLastNameBtn').addEventListener('click', (e) => { flashCopiedBtn(e.currentTarget); copyNamePart('last'); });
+    document.getElementById('copyPhoneBtn').addEventListener('click', (e) => copyText(getPhoneNumber(), 'Phone', e.currentTarget));
+    document.getElementById('copyAddressBtn').addEventListener('click', (e) => copyText(ui.address.value, 'Address', e.currentTarget));
+    document.getElementById('copyNoteBtn').addEventListener('click', (e) => copyText(ui.note.value, 'Note', e.currentTarget));
 
     document.getElementById('clearOnlyBtn').addEventListener('click', () => {
         clearFields();
@@ -1311,12 +1978,44 @@
         }
     });
 
-    // ===== CTRL+B → RUN =====
+    // ===== KEYBOARD SHORTCUTS (#8) =====
+    document.getElementById('housecallRunBtn').addEventListener('click', async () => {
+        const btn = document.getElementById('housecallRunBtn');
+        btn.disabled = true;
+        try {
+            const res = await fetch('http://127.0.0.1:5000/run-housecall', { method: 'POST' });
+            const data = await res.json().catch(() => null);
+            if (!res.ok || !data) {
+                showToast('Housecall launcher returned an error');
+            } else if (data.status === 'started') {
+                showToast('Housecall Pro automation started');
+            } else if (data.status === 'already_running') {
+                showToast('Housecall Pro automation is already running');
+            } else {
+                showToast(data.message || 'Housecall launcher response unknown');
+            }
+        } catch (err) {
+            showToast('Selenium launcher is not running');
+        } finally {
+            btn.disabled = false;
+        }
+    });
     document.addEventListener('keydown', (e) => {
-        if ((e.ctrlKey || e.metaKey) && (e.key === 'b' || e.key === 'B')) {
+        const mod = e.ctrlKey || e.metaKey;
+        if (mod && !e.shiftKey && (e.key === 'b' || e.key === 'B')) {
             e.preventDefault();
             const runBtn = document.getElementById('runBtn');
             if (runBtn && !runBtn.disabled) runBtn.click();
+        } else if (mod && !e.shiftKey && (e.key === 's' || e.key === 'S')) {
+            e.preventDefault();
+            quickSaveOnly();
+        } else if (mod && e.shiftKey && (e.key === 'c' || e.key === 'C')) {
+            e.preventDefault();
+            flashCopiedBtn(document.getElementById('copyAllBtn'));
+            copyAll();
+        } else if (e.altKey && !mod && (e.key === 'n' || e.key === 'N')) {
+            e.preventDefault();
+            saveCurrentToInProgress();
         }
     });
 
@@ -1352,17 +2051,25 @@
     }
     function addResultBlock(formattedAddress) {
         const block = document.createElement('div'); block.className = 'ai-result-block';
-        block.innerHTML = `<div class="result-label">✓ Formatted address</div><div class="result-address">${escapeHtml(formattedAddress)}</div><button class="use-address-btn">Use this address ↗</button>`;
+        block.innerHTML = `<div class="result-label">Formatted address</div><div class="result-address">${escapeHtml(formattedAddress)}</div><button class="use-address-btn">Use this address ↗</button>`;
         block.querySelector('.use-address-btn').addEventListener('click', () => {
-            ui.address.value = formattedAddress; closeAiChat(); showToast('Address applied!');
+            ui.address.value = formattedAddress;
+            if (typeof syncZipFromAddress === 'function') syncZipFromAddress(formattedAddress);
+            closeAiChat();
+            showToast('Address applied!');
             updateLeftBoxState();
         });
         aiChatMessages.appendChild(block); aiChatMessages.scrollTop = aiChatMessages.scrollHeight;
     }
 
     async function askGemini(userInput) {
-        const prompt = `You are an absolute expert on United States postal geography and address formatting…
-Rules: 1. ZIP Code Priority; 2. Format: [Street] [City], [ST] [ZIP]; 3. Missing data infer; 4. Invalid → "Invalid Address"; 5. ONLY the address line.
+        const regionHint = window._detectedPhoneRegion || 'Primary service areas: Dallas-Fort Worth TX (750xx-760xx), Columbus OH (430xx-432xx), Louisville KY (400xx-402xx)';
+        const prompt = `You are an expert on US postal geography and address formatting for an appliance repair service operating primarily in:
+- Dallas / Plano / Frisco / Southlake / Arlington / Irving / Richardson, TX (ZIPs 750xx–760xx)
+- Columbus / Westerville / Dublin / Upper Arlington / Pickerington / Blacklick, OH (ZIPs 430xx–432xx)
+- Louisville / La Grange / Middletown / Fairdale / Shepherdsville, KY (ZIPs 400xx–402xx)
+Customer phone region context: ${regionHint}
+Rules: 1. ZIP Code Priority; 2. Format: [Street], [City], [ST] [ZIP]; 3. Infer missing city/state/ZIP using the service areas above; 4. Invalid → "Invalid Address"; 5. Return ONLY the formatted address line.
 User input: ${userInput}`;
         const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`, {
             method:'POST', headers:{'Content-Type':'application/json'},
@@ -1419,7 +2126,7 @@ User input: ${userInput}`;
         console.log('✅ STARTED');
         isListening = true;
         vpStart.classList.add('listening');
-        vpStart.innerHTML = '⏸ Pause';
+        vpStart.innerHTML = 'Pause';
     };
 
     recognition.onspeechstart = () => console.log('🎤 Danışmağa başladın');
@@ -1450,7 +2157,7 @@ User input: ${userInput}`;
             alert('Mikrofon icazəsi yoxdur');
             isListening = false;
             vpStart.classList.remove('listening');
-            vpStart.innerHTML = '🎤 Start';
+            vpStart.innerHTML = 'Start';
         } else if (e.error === 'no-speech') {
             console.warn('Səs eşidilmədi — yenidən cəhd');
         } else if (e.error === 'aborted') {
@@ -1504,7 +2211,7 @@ User input: ${userInput}`;
         isListening = false;
         recognition.stop();
         vpStart.classList.remove('listening');
-        vpStart.innerHTML = '🎤 Resume';
+        vpStart.innerHTML = 'Resume';
     }
 });
 
@@ -1514,7 +2221,7 @@ User input: ${userInput}`;
             if (recognition && recognition.state !== 'inactive') recognition.stop();
             isListening = false;
             vpStart.classList.remove('listening');
-            vpStart.innerHTML = '🎤 Start';
+            vpStart.innerHTML = 'Start';
         });
 
         async function extractWithGroq(text) {
@@ -1587,7 +2294,7 @@ Return JSON:
 
             vpApply.disabled = true;
             const orig = vpApply.innerHTML;
-            vpApply.innerHTML = '⏳ Processing…';
+            vpApply.innerHTML = 'Processing...';
 
             try {
                 const parsed = await extractWithGroq(transcript);
@@ -1607,8 +2314,11 @@ Return JSON:
                     }
                 }
 
+                if (typeof updatePhoneSmartState === 'function') updatePhoneSmartState();
+                if (typeof syncZipFromAddress === 'function') syncZipFromAddress(ui.address.value);
+                if (typeof renderIssueChips === 'function') renderIssueChips();
                 updateLeftBoxState();
-                showToast('Voice applied ✓');
+                showToast('Voice applied');
             } catch (err) {
                 console.error('Voice AI error:', err);
                 showToast('AI error: ' + err.message);
@@ -1622,6 +2332,7 @@ Return JSON:
     // INLINE AVAILABILITY
     const availZipInput  = document.getElementById('availZipInput');
     const availDateSelect = document.getElementById('availDateSelect');
+    const availTechSelect = document.getElementById('availTechSelect');
     const availFetchBtn  = document.getElementById('availFetchBtn');
     const resultsBox     = document.getElementById('resultsBox');
     const resultsHeader  = document.getElementById('resultsHeader');
@@ -1643,15 +2354,305 @@ Return JSON:
         'Emin Mammad':   'Emin',
         'Sharif Aa':     'Sharif',
         'Gudrat Muradi': 'Gudrat',
-        'George Muradi': 'Gudrat'
+        'George Muradi': 'Gudrat',
+        'Edem Sary':     'Edem'
     };
 
     resultsHeader.addEventListener('click', () => {
         resultsBox.classList.toggle('collapsed');
     });
 
+    // ===== ZIP CODE BASED REGION DETECTION & TECHNICIAN AUTO-ASSIGNMENT =====
+    // 1. Emin Exclusive (West / Northwest) — 35 ZIPs
+    const eminZipCodes = [
+      "75010", "75019", "75022", "75028", "75029",
+      "75038", "75039", "75051", "75052", "75054",
+      "75056", "75057", "75060", "75061", "75062",
+      "75063", "75067", "75068", "75077", "75150",
+      "75203", "75207", "75211", "75219", "75229",
+      "75261", "76012", "76028", "76034", "76039",
+      "76040", "76051", "76063", "76092", "76248"
+    ];
+
+    // 2. Gudrat Exclusive (East / Northeast) — 30 ZIPs
+    const gudratZipCodes = [
+      "75001", "75002", "75013", "75023", "75024",
+      "75025", "75033", "75034", "75035", "75040",
+      "75044", "75070", "75075", "75081", "75082",
+      "75093", "75094", "75097", "75098", "75204",
+      "75206", "75208", "75214", "75227", "75228",
+      "75230", "75238", "75243", "75248", "75287"
+    ];
+
+    // 3. Shared / Boundary Zones — 2 ZIPs
+    const sharedZipCodes = [
+      "75006", "75007"
+    ];
+
+    const sharifZipCodes = [
+      "43004", "43016", "43054", "43065", "43081", "43082",
+      "43110", "43147", "43201", "43206", "43209", "43212",
+      "43213", "43214", "43219", "43220", "43221", "43224",
+      "43227", "43228", "43229", "43230", "43232", "43235"
+    ];
+
+    const louisvilleZipCodes = [
+      "40031", "40047", "40059", "40065", "40118", "40165",
+      "40204", "40207", "40209", "40211", "40214", "40215",
+      "40216", "40218", "40220", "40222", "40229", "40241",
+      "40242", "40243", "40245", "40258", "40272", "40291"
+    ];
+
+    const sharedZipSet = new Set(sharedZipCodes);
+    const eminZipSet = new Set(eminZipCodes.filter(z => !sharedZipSet.has(z)));
+    const gudratZipSet = new Set(gudratZipCodes.filter(z => !sharedZipSet.has(z) && !eminZipSet.has(z)));
+    const sharifZipSet = new Set(sharifZipCodes);
+    const louisvilleZipSet = new Set(louisvilleZipCodes);
+
+    const TECH_OPTION_LOOKUP = {
+        EDEM:   { value: 'Edem Sary',     label: 'Edem' },
+        TONY:   { value: 'Tony Ali',      label: 'Tony' },
+        SHARIF: { value: 'Sharif Aa',     label: 'Sharif' },
+        EMIN:   { value: 'Emin Mammad',   label: 'Emin' },
+        GUDRAT: { value: 'George Muradi', label: 'Gudrat' }
+    };
+
+    let wasAutoAssignedByZip = false;
+    let isProgrammaticTechChange = false;
+    let manualBaselineTechValue = availTechSelect ? availTechSelect.value : '';
+
+    if (availTechSelect) {
+        availTechSelect.addEventListener('change', () => {
+            if (!isProgrammaticTechChange) {
+                wasAutoAssignedByZip = false;
+                manualBaselineTechValue = availTechSelect.value;
+            }
+        });
+    }
+
+    function getZipParentCard() {
+        const zipEl = document.getElementById('availZipInput');
+        return zipEl;
+    }
+
+    function setParentBoxRegionColor(colorName) {
+        const card = getZipParentCard();
+        if (!card) return;
+        card.classList.remove(
+            'zip-region-yellow',
+            'zip-region-red',
+            'zip-region-blue',
+            'zip-region-green'
+        );
+        if (colorName) {
+            card.classList.add(`zip-region-${colorName}`);
+        }
+    }
+
+    function assignTechInAvailDropdown(techKey) {
+        const sel = document.getElementById('availTechSelect');
+        if (!sel) return false;
+        const target = TECH_OPTION_LOOKUP[techKey];
+        if (!target) {
+            console.warn(`[ZIP Auto-Assign] Unknown technician key: ${techKey}`);
+            return false;
+        }
+        const matchedOpt = Array.from(sel.options).find(
+            opt => opt.value === target.value || opt.textContent.trim().toLowerCase() === target.label.toLowerCase()
+        );
+        if (!matchedOpt) {
+            console.warn(`[ZIP Auto-Assign] Technician option for '${techKey}' (${target.value}) not found in #availTechSelect.`);
+            return false;
+        }
+        isProgrammaticTechChange = true;
+        sel.value = matchedOpt.value;
+        wasAutoAssignedByZip = true;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        isProgrammaticTechChange = false;
+        return true;
+    }
+
+    function restoreAutoTechSelectionIfNeeded() {
+        const sel = document.getElementById('availTechSelect');
+        if (!sel || !wasAutoAssignedByZip) return;
+        isProgrammaticTechChange = true;
+        sel.value = manualBaselineTechValue || '';
+        wasAutoAssignedByZip = false;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        isProgrammaticTechChange = false;
+    }
+
+    function getOrCreateChoicesContainer() {
+        let container = document.getElementById('zipTechChoices');
+        if (!container) {
+            const availMini = availZipInput ? availZipInput.closest('.availability-mini') : null;
+            if (availMini) {
+                container = document.createElement('div');
+                container.id = 'zipTechChoices';
+                container.className = 'zip-tech-choices';
+                container.setAttribute('role', 'radiogroup');
+                container.setAttribute('aria-label', 'Technician choices');
+                availMini.appendChild(container);
+            }
+        }
+        return container;
+    }
+
+    function renderZipTechChoices(choices) {
+        const container = getOrCreateChoicesContainer();
+        if (!container) return;
+        if (!choices || choices.length === 0) {
+            container.innerHTML = '';
+            container.classList.remove('visible');
+            return;
+        }
+        container.innerHTML = choices.map(ch => `
+            <button type="button" class="zip-tech-choice-btn" role="radio" aria-checked="false" data-tech-key="${ch.key}" data-choice-color="${ch.color}">
+                ${ch.key}
+            </button>
+        `).join('');
+        container.classList.add('visible');
+
+        container.querySelectorAll('.zip-tech-choice-btn').forEach(btn => {
+            btn.addEventListener('mousedown', (e) => e.preventDefault());
+            btn.addEventListener('click', () => {
+                const techKey = btn.getAttribute('data-tech-key');
+                const color = btn.getAttribute('data-choice-color');
+                container.querySelectorAll('.zip-tech-choice-btn').forEach(b => {
+                    const isSelected = b === btn;
+                    b.classList.toggle('selected', isSelected);
+                    b.setAttribute('aria-checked', isSelected ? 'true' : 'false');
+                });
+                setParentBoxRegionColor(color);
+                assignTechInAvailDropdown(techKey);
+            });
+        });
+    }
+
+    function normalizeAndExtractZip(rawVal) {
+        const trimmed = String(rawVal || '').trim();
+        const m = trimmed.match(/^(\d{5})(?:-\d{4})?$/);
+        return m ? m[1] : null;
+    }
+
+    let lastEvaluatedZipRaw = null;
+    function evaluateZipRegion(force = false) {
+        const zipEl = document.getElementById('availZipInput');
+        if (!zipEl) return;
+        const currentRaw = String(zipEl.value || '').trim();
+        if (!force && currentRaw === lastEvaluatedZipRaw) return;
+        lastEvaluatedZipRaw = currentRaw;
+        const zip = normalizeAndExtractZip(zipEl.value);
+
+        if (!zip) {
+            setParentBoxRegionColor(null);
+            renderZipTechChoices([]);
+            restoreAutoTechSelectionIfNeeded();
+            return;
+        }
+
+        // A. LOUISVILLE — YELLOW (#FFD400): Show EDEM / TONY choices, wait for user selection
+        if (louisvilleZipSet.has(zip)) {
+            setParentBoxRegionColor('yellow');
+            restoreAutoTechSelectionIfNeeded();
+            renderZipTechChoices([
+                { key: 'EDEM', color: 'yellow' },
+                { key: 'TONY', color: 'yellow' }
+            ]);
+            return;
+        }
+
+        // B. COLUMBUS — RED (#EF4444): Auto-select SHARIF, no choices
+        if (sharifZipSet.has(zip)) {
+            setParentBoxRegionColor('red');
+            renderZipTechChoices([]);
+            assignTechInAvailDropdown('SHARIF');
+            return;
+        }
+
+        // C. DFW SHARED / BOUNDARY ZONES (sharedZipCodes):
+        // Never auto-assign; display both EMIN and GUDRAT as manual options
+        if (sharedZipSet.has(zip) || (eminZipSet.has(zip) && gudratZipSet.has(zip))) {
+            setParentBoxRegionColor(null);
+            restoreAutoTechSelectionIfNeeded();
+            renderZipTechChoices([
+                { key: 'EMIN',   color: 'blue' },
+                { key: 'GUDRAT', color: 'green' }
+            ]);
+            return;
+        }
+
+        // D. DFW EMIN EXCLUSIVE (eminZipCodes):
+        // Highlight blue (#3B82F6), auto-select EMIN, no choices
+        if (eminZipSet.has(zip)) {
+            setParentBoxRegionColor('blue');
+            renderZipTechChoices([]);
+            assignTechInAvailDropdown('EMIN');
+            return;
+        }
+
+        // E. DFW GUDRAT EXCLUSIVE (gudratZipCodes):
+        // Highlight green (#22C55E), auto-select GUDRAT, no choices
+        if (gudratZipSet.has(zip)) {
+            setParentBoxRegionColor('green');
+            renderZipTechChoices([]);
+            assignTechInAvailDropdown('GUDRAT');
+            return;
+        }
+
+        // E. UNKNOWN ZIP CODE: No highlight, hide choices, restore if previously auto-assigned
+        setParentBoxRegionColor(null);
+        renderZipTechChoices([]);
+        restoreAutoTechSelectionIfNeeded();
+    }
+
+    // Intercept programmatic .value updates on #availZipInput so automation/address sync triggers region detection
+    (function interceptAvailZipValueSetter() {
+        if (!availZipInput) return;
+        const proto = Object.getPrototypeOf(availZipInput);
+        const desc = Object.getOwnPropertyDescriptor(proto, 'value');
+        if (desc && desc.get && desc.set) {
+            let isInternalSet = false;
+            Object.defineProperty(availZipInput, 'value', {
+                configurable: true,
+                enumerable: desc.enumerable,
+                get: function() {
+                    return desc.get.call(this);
+                },
+                set: function(v) {
+                    const prev = desc.get.call(this);
+                    desc.set.call(this, v);
+                    if (!isInternalSet && String(prev) !== String(v)) {
+                        isInternalSet = true;
+                        try { evaluateZipRegion(); } finally { isInternalSet = false; }
+                    }
+                }
+            });
+        }
+    })();
+
+    availZipInput.addEventListener('paste', (e) => {
+        const pasted = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+        const trimmed = pasted.trim();
+        if (trimmed) {
+            e.preventDefault();
+            const zipMatch = trimmed.match(/^(\d{5})(?:-\d{4})?$/);
+            availZipInput.value = zipMatch ? zipMatch[1] : (/^\d{1,5}$/.test(trimmed) ? trimmed : '');
+            evaluateZipRegion();
+            saveDraftToStorage();
+        }
+    });
+
     availZipInput.addEventListener('input', () => {
-        availZipInput.value = availZipInput.value.replace(/\D/g, '').slice(0, 5);
+        const cleaned = availZipInput.value.replace(/\D/g, '').slice(0, 5);
+        if (availZipInput.value !== cleaned) {
+            availZipInput.value = cleaned;
+        }
+        evaluateZipRegion();
+    });
+
+    availZipInput.addEventListener('change', () => {
+        evaluateZipRegion();
     });
     availZipInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
@@ -1662,7 +2663,13 @@ Return JSON:
 
     availFetchBtn.addEventListener('click', async () => {
         const zip = availZipInput.value.trim();
-        if (zip.length !== 5) {
+        const directTech = availTechSelect ? availTechSelect.value.trim() : '';
+        const isDirectMode = Boolean(directTech);
+        if (!isDirectMode && zip.length !== 5) {
+            alert('Enter a 5-digit zip code first (or select a technician).');
+            return;
+        }
+        if (false) {
             alert('Enter a 5-digit zip code first.');
             return;
         }
@@ -1677,15 +2684,18 @@ Return JSON:
 
         smartState.selectedTimeframe = null;
         smartState.timeframes = [];
-        smartState.fetchedTech = '';
+        smartState.fetchedTech = directTech || '';
+        const loadingText = isDirectMode
+            ? `Fetching Smart Assign times for ${availTechSelect.options[availTechSelect.selectedIndex].text}…`
+            : 'Waiting for you to pick a tech on Maps (press 1-5)…';
 
         resultsBox.classList.add('open');
         resultsBox.classList.remove('collapsed');
-        resultsLabel.textContent = '📋 Availability Results — Loading…';
+        resultsLabel.textContent = 'Availability Results - Loading...';
         timeframesContainer.innerHTML = `
             <div class="loading-row">
                 <span class="loading-spinner"></span>
-                <span>Waiting for you to pick a tech on Maps (press 1-4)…</span>
+                <span>${escapeHtml(loadingText)}</span>
             </div>
         `;
 
@@ -1700,20 +2710,22 @@ Return JSON:
                 body: JSON.stringify({
                     zip_code: zip,
                     date: smartState.date,
+                    mode: isDirectMode ? 'direct' : 'maps',
+                    tech: directTech,
                     is_today: availDateSelect.value === 'Today'
                 })
             });
             const data = await res.json().catch(() => null);
             if (!res.ok || !data || data.status !== 'started') {
                 timeframesContainer.innerHTML = `<div class="error-text">Launcher error: ${data ? (data.message || data.status) : 'no response'}</div>`;
-                resultsLabel.textContent = '📋 Availability Results — Error';
+                resultsLabel.textContent = 'Availability Results - Error';
                 availFetchBtn.disabled = false;
                 availFetchBtn.textContent = originalText;
                 return;
             }
         } catch (err) {
             timeframesContainer.innerHTML = `<div class="error-text">Launcher not running (port 5000)</div>`;
-            resultsLabel.textContent = '📋 Availability Results — Error';
+            resultsLabel.textContent = 'Availability Results - Error';
             availFetchBtn.disabled = false;
             availFetchBtn.textContent = originalText;
             return;
@@ -1722,7 +2734,7 @@ Return JSON:
         const deadline = Date.now() + 3 * 60 * 1000;
         let done = false;
         while (Date.now() < deadline && !done) {
-            await new Promise(r => setTimeout(r, 1200));
+            await new Promise(r => setTimeout(r, 350));
             try {
                 const r = await fetch('http://127.0.0.1:5000/get-free-windows');
                 const d = await r.json();
@@ -1731,14 +2743,14 @@ Return JSON:
                     done = true;
                 } else if (d.status === 'error') {
                     timeframesContainer.innerHTML = `<div class="error-text">Error: ${escapeHtml(d.message || 'unknown')}</div>`;
-                    resultsLabel.textContent = '📋 Availability Results — Error';
+                    resultsLabel.textContent = 'Availability Results - Error';
                     done = true;
                 }
             } catch (e) { /* keep polling */ }
         }
         if (!done) {
             timeframesContainer.innerHTML = `<div class="error-text">Timed out waiting for the flow to finish.</div>`;
-            resultsLabel.textContent = '📋 Availability Results — Timeout';
+            resultsLabel.textContent = 'Availability Results - Timeout';
         }
 
         availFetchBtn.disabled = false;
@@ -1777,32 +2789,35 @@ Return JSON:
         const free = smartState.timeframes;
         const busy = smartState.busyWindows;
 
-        resultsLabel.textContent = `📋 Results — ${busy.length} busy · ${free.length} free`;
+        resultsLabel.textContent = `Results - ${busy.length} busy · ${free.length} free`;
 
         let busyHtml = '';
         if (busy.length) {
-            busyHtml += `<div class="busy-windows-header">✗ Busy (${busy.length})</div>`;
+            busyHtml += `<div class="busy-windows-header">Busy (${busy.length})</div>`;
             busyHtml += busy.map(w => `
                 <div class="timeframe-item busy-item">
                     <span class="time-range">${escapeHtml(w)}</span>
                 </div>
             `).join('');
         } else {
-            busyHtml += `<div class="busy-windows-header">✗ Busy (0)</div>`;
+            busyHtml += `<div class="busy-windows-header">Busy (0)</div>`;
             busyHtml += `<div class="empty-list">—</div>`;
         }
 
         let freeHtml = '';
         if (free.length) {
-            freeHtml += `<div class="free-windows-header">✓ Free (${free.length})</div>`;
-            freeHtml += free.map(w => `
-                <div class="timeframe-item">
+            freeHtml += `<div class="free-windows-header">Free (${free.length})</div>`;
+            freeHtml += free.map(w => {
+                const isSel = smartState.selectedTimeframe === w;
+                return `
+                <div class="timeframe-item${isSel ? ' selected-slot' : ''}" data-slot="${escapeHtml(w)}">
                     <span class="time-range">${escapeHtml(w)}</span>
-                    <button class="set-btn" data-time="${escapeHtml(w)}">Set</button>
+                    <button class="set-btn" data-time="${escapeHtml(w)}">${isSel ? 'Set' : 'Set'}</button>
                 </div>
-            `).join('');
+            `;
+            }).join('');
         } else {
-            freeHtml += `<div class="free-windows-header">✓ Free (0)</div>`;
+            freeHtml += `<div class="free-windows-header">Free (0)</div>`;
             freeHtml += `<div class="empty-list">—</div>`;
         }
 
@@ -1849,8 +2864,15 @@ Return JSON:
             }
         }
 
+        smartState.selectedTimeframe = timeStr;
+        timeframesContainer.querySelectorAll('.timeframe-item[data-slot]').forEach(row => {
+            const match = row.getAttribute('data-slot') === timeStr;
+            row.classList.toggle('selected-slot', match);
+            const b = row.querySelector('.set-btn');
+            if (b) b.textContent = match ? 'Set' : 'Set';
+        });
         updateRightBoxState();
-        showToast(`Applied: ${timeStr} ✓`);
+        showToast(`Applied: ${timeStr}`);
 
         // ── Results box: gizlətmə, sadəcə COLLAPSE et (başlıq qalsın) ──
         resultsBox.classList.add('open');        // görünür qalsın
@@ -1877,8 +2899,1089 @@ Return JSON:
         }
     }
 
+    // ===== #3 CRASH / REFRESH PROTECTION (AUTO-DRAFT) =====
+    const DRAFT_KEY = 'serviceCurrentDraft';
+    let isRestoringDraft = false;
+
+    function saveDraftToStorage() {
+        if (isRestoringDraft) return;
+        try {
+            const draft = {
+                firstName: ui.firstName.value,
+                lastName: ui.lastName.value,
+                phone: ui.phoneInput.value,
+                address: ui.address.value,
+                deviceProblem: ui.deviceProblem.value,
+                internalNoteChecked: internalNoteToggle.checked,
+                note: ui.note.value,
+                modelChecked: modelToggle.checked,
+                modelNumber: ui.modelNumber.value,
+                emailChecked: emailToggle.checked,
+                email: ui.emailInput.value,
+                serviceType: ui.serviceType.value,
+                sc: ui.sc.value,
+            serviceType: ui.serviceType.value,
+                daySelect: ui.daySelect.value,
+                startTime: ui.startTime.value,
+                endTime: ui.endTime.value,
+                techSelect: ui.techSelect.value,
+                availZip: availZipInput.value,
+                availDate: availDateSelect.value
+            };
+            localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        } catch (e) {}
+    }
+
+    function restoreDraftFromStorage() {
+        try {
+            const raw = localStorage.getItem(DRAFT_KEY);
+            if (!raw) return;
+            const d = JSON.parse(raw);
+            if (!d) return;
+            isRestoringDraft = true;
+            if (d.firstName !== undefined) ui.firstName.value = d.firstName;
+            if (d.lastName !== undefined) ui.lastName.value = d.lastName;
+            if (d.phone !== undefined) ui.phoneInput.value = d.phone;
+            if (d.address !== undefined) ui.address.value = d.address;
+            if (d.deviceProblem !== undefined) ui.deviceProblem.value = d.deviceProblem;
+            if (d.internalNoteChecked !== undefined) {
+                internalNoteToggle.checked = Boolean(d.internalNoteChecked);
+                internalNoteField.classList.toggle('visible', internalNoteToggle.checked);
+            }
+            if (d.note !== undefined) ui.note.value = d.note;
+            if (d.modelChecked !== undefined) {
+                modelToggle.checked = Boolean(d.modelChecked);
+                modelField.classList.toggle('visible', modelToggle.checked);
+            }
+            if (d.modelNumber !== undefined) ui.modelNumber.value = d.modelNumber;
+            if (d.emailChecked !== undefined) {
+                emailToggle.checked = Boolean(d.emailChecked);
+                emailField.classList.toggle('visible', emailToggle.checked);
+            }
+            if (d.email !== undefined) ui.emailInput.value = d.email;
+            if (d.serviceType !== undefined) ui.serviceType.value = d.serviceType;
+            if (d.sc !== undefined) ui.sc.value = d.sc;
+            if (d.daySelect !== undefined) ui.daySelect.value = d.daySelect;
+            if (d.startTime !== undefined) setSelectValue(ui.startTime, d.startTime);
+            if (d.endTime !== undefined) setSelectValue(ui.endTime, d.endTime);
+            if (d.techSelect !== undefined) ui.techSelect.value = d.techSelect;
+            if (d.availZip !== undefined) availZipInput.value = d.availZip;
+            if (d.availDate !== undefined) availDateSelect.value = d.availDate;
+            updateScPreview();
+            updateSelectedDateDisplay();
+        } catch (e) {} finally {
+            isRestoringDraft = false;
+        }
+    }
+
+    [ui.note, ui.modelNumber, ui.emailInput, ui.serviceType, availZipInput, availDateSelect].forEach(el => {
+        if (el) {
+            el.addEventListener('input', saveDraftToStorage);
+            el.addEventListener('change', saveDraftToStorage);
+        }
+    });
+    [internalNoteToggle, modelToggle, emailToggle].forEach(el => {
+        if (el) el.addEventListener('change', saveDraftToStorage);
+    });
+
+    // ===== #4 SMART DATA ENGINE (LEARNED FROM COMPLETED APPOINTMENTS) =====
+    const SEED_ZIP_MAP = {
+        // DFW, TX (Gudrat & Emin)
+        '75081': { city: 'Richardson', state: 'TX', tech: 'Gudrat' },
+        '76092': { city: 'Southlake', state: 'TX', tech: 'Emin' },
+        '75068': { city: 'Little Elm', state: 'TX', tech: 'Emin' },
+        '75067': { city: 'Lewisville', state: 'TX', tech: 'Emin' },
+        '75075': { city: 'Plano', state: 'TX', tech: 'Gudrat' },
+        '75025': { city: 'Plano', state: 'TX', tech: 'Gudrat' },
+        '75093': { city: 'Plano', state: 'TX', tech: 'Gudrat' },
+        '75206': { city: 'Dallas', state: 'TX', tech: 'Gudrat' },
+        '75207': { city: 'Dallas', state: 'TX', tech: 'Gudrat' },
+        '75219': { city: 'Dallas', state: 'TX', tech: 'Gudrat' },
+        '75228': { city: 'Dallas', state: 'TX', tech: 'Gudrat' },
+        '75230': { city: 'Dallas', state: 'TX', tech: 'Gudrat' },
+        '75238': { city: 'Dallas', state: 'TX', tech: 'Gudrat' },
+        '75243': { city: 'Dallas', state: 'TX', tech: 'Gudrat' },
+        '75060': { city: 'Irving', state: 'TX', tech: 'Emin' },
+        '76012': { city: 'Arlington', state: 'TX', tech: 'Emin' },
+        '75034': { city: 'Frisco', state: 'TX', tech: 'Gudrat' },
+        '75035': { city: 'Frisco', state: 'TX', tech: 'Gudrat' },
+        '76039': { city: 'Euless', state: 'TX', tech: 'Emin' },
+        // Columbus Metro, OH (Sharif)
+        '43220': { city: 'Upper Arlington', state: 'OH', tech: 'Sharif' },
+        '43221': { city: 'Upper Arlington', state: 'OH', tech: 'Sharif' },
+        '43004': { city: 'Columbus', state: 'OH', tech: 'Sharif' },
+        '43081': { city: 'Westerville', state: 'OH', tech: 'Sharif' },
+        '43082': { city: 'Westerville', state: 'OH', tech: 'Sharif' },
+        '43147': { city: 'Pickerington', state: 'OH', tech: 'Sharif' },
+        '43201': { city: 'Columbus', state: 'OH', tech: 'Sharif' },
+        '43206': { city: 'Columbus', state: 'OH', tech: 'Sharif' },
+        '43209': { city: 'Columbus', state: 'OH', tech: 'Sharif' },
+        '43212': { city: 'Columbus', state: 'OH', tech: 'Sharif' },
+        '43214': { city: 'Columbus', state: 'OH', tech: 'Sharif' },
+        '43219': { city: 'Columbus', state: 'OH', tech: 'Sharif' },
+        '43227': { city: 'Columbus', state: 'OH', tech: 'Sharif' },
+        '43228': { city: 'Columbus', state: 'OH', tech: 'Sharif' },
+        '43230': { city: 'Columbus', state: 'OH', tech: 'Sharif' },
+        '43016': { city: 'Dublin', state: 'OH', tech: 'Sharif' },
+        // Louisville Metro, KY (Fateh / Tony)
+        '40258': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
+        '40243': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
+        '40291': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
+        '40207': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
+        '40218': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
+        '40216': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
+        '40272': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
+        '40204': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
+        '40245': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
+        '40220': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
+        '40241': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
+        '40031': { city: 'La Grange', state: 'KY', tech: 'Fateh' },
+        '40118': { city: 'Fairdale', state: 'KY', tech: 'Fateh' },
+        '40165': { city: 'Shepherdsville', state: 'KY', tech: 'Fateh' }
+    };
+
+    const AREA_CODE_REGIONS = {
+        '214': { label: 'DFW, TX', state: 'TX', defaultCity: 'Dallas, TX' },
+        '972': { label: 'DFW, TX', state: 'TX', defaultCity: 'Plano, TX' },
+        '469': { label: 'DFW, TX', state: 'TX', defaultCity: 'Dallas, TX' },
+        '817': { label: 'DFW, TX', state: 'TX', defaultCity: 'Arlington, TX' },
+        '432': { label: 'TX', state: 'TX', defaultCity: 'Dallas, TX' },
+        '614': { label: 'Columbus, OH', state: 'OH', defaultCity: 'Columbus, OH' },
+        '740': { label: 'Columbus, OH', state: 'OH', defaultCity: 'Columbus, OH' },
+        '937': { label: 'Columbus, OH', state: 'OH', defaultCity: 'Dublin, OH' },
+        '440': { label: 'OH', state: 'OH', defaultCity: 'Columbus, OH' },
+        '502': { label: 'Louisville, KY', state: 'KY', defaultCity: 'Louisville, KY' },
+        '812': { label: 'Louisville, KY', state: 'KY', defaultCity: 'Louisville, KY' }
+    };
+
+    const BRANDS_LIST = ['Samsung', 'Whirlpool', 'GE', 'Maytag', 'LG', 'Frigidaire', 'KitchenAid', 'Bosch', 'Kenmore', 'Hotpoint'];
+    const APPLIANCES_LIST = ['washer', 'dryer', 'refrigerator', 'oven', 'dishwasher', 'stove', 'icemaker'];
+    const SYMPTOMS_BY_APPLIANCE = {
+        washer: ['is not spinning', 'is not draining', 'is leaking water', 'is making noise', 'is not working', 'stuck on cycle', 'does not start'],
+        dryer: ['is not heating', 'is not drying', 'is making a noise', 'is not working', 'belt issue', 'is not turning on', 'drum is stuck'],
+        refrigerator: ['is not cooling', 'icemaker is not working', 'is leaking water', 'is making sound', 'not keeping temperature', 'is not working'],
+        icemaker: ['is not working', 'is not cooling', 'stopped working', 'is leaking water'],
+        oven: ['is not heating', 'is not working', 'does not get hot', 'randomly shutting off', 'is not turning on'],
+        stove: ['is not turning on', 'burner does not work', 'not staying lit', 'is not working', 'showing error code'],
+        dishwasher: ['is leaking', 'is not working', 'is not draining', 'is not drying the dishes', 'not running full cycle', 'is making a sound', 'shows error'],
+        default: ['is not working', 'is not heating', 'is not cooling', 'is not spinning', 'is not draining', 'is leaking water', 'is making a noise']
+    };
+
+    const SEED_ISSUES = [
+        'Samsung washer is not spinning',
+        'Samsung washer is not draining',
+        'Samsung washer stuck on cycle',
+        'Samsung dryer is making a noise',
+        'Samsung dryer is not heating',
+        'Samsung dryer drum is stuck, belt also broken',
+        'Samsung refrigerator is not cooling',
+        'Samsung refrigerator is not working',
+        'Whirlpool washer is not spinning',
+        'Whirlpool washer is leaking water',
+        'Whirlpool dryer is not heating',
+        'Whirlpool dryer is not drying',
+        'Whirlpool dryer is making a sound',
+        'Whirlpool dryer is not working',
+        'Whirlpool oven is not heating',
+        'Whirlpool refrigerator is leaking water',
+        'Whirlpool stove is showing E2 error code',
+        'GE washer is making noise',
+        'GE top load washer is leaking water',
+        'GE washer H20 error code',
+        'GE dryer is making a noise',
+        'GE gas dryer is not working',
+        'GE refrigerator is not working',
+        'GE refrigerator not keeping temperature',
+        'GE dishwasher is not working',
+        'GE dishwasher is not drying the dishes',
+        'GE dishwasher shows error',
+        'Maytag washer does not start',
+        'Maytag dryer is not coming on',
+        'Maytag dryer belt issue',
+        'Maytag oven is not heating',
+        'Maytag refrigerator is making sound',
+        'LG refrigerator is not working',
+        'LG refrigerator bottom leaking',
+        'LG oven is not working',
+        'Frigidaire dishwasher is leaking',
+        'Frigidaire refrigerator icemaker is not working',
+        'Frigidaire oven is not heating',
+        'KitchenAid oven is not working',
+        'KitchenAid oven randomly shutting off',
+        'KitchenAid refrigerator is not working',
+        'Bosch dishwasher not running full cycle',
+        'Kenmore washer is not spinning',
+        'Hotpoint dryer switch is not working',
+        'Washer is not working',
+        'Washer is not spinning',
+        'Dishwasher is not working',
+        'Dishwasher is making a sound',
+        'Electric dryer is not working',
+        'Icemaker is not cooling',
+        'Stove burner does not work'
+    ];
+
+    const TYPO_FIXES = [
+        [/\bworkign\b/gi, 'working'],
+        [/\bworkin\b/gi, 'working'],
+        [/\bheaitng\b/gi, 'heating'],
+        [/\bcoolign\b/gi, 'cooling'],
+        [/\bdrainin\b/gi, 'draining'],
+        [/\bleakin\b/gi, 'leaking'],
+        [/\bdihswasher\b/gi, 'dishwasher'],
+        [/\bwhirlpol\b/gi, 'Whirlpool'],
+        [/\bkitchenaide\b/gi, 'KitchenAid'],
+        [/\btemprature\b/gi, 'temperature'],
+        [/\btje\b/gi, 'the'],
+        [/\bdoesnt\b/gi, 'does not']
+    ];
+
+    function fixIssueTypos(str) {
+        let out = str;
+        for (const [regex, replacement] of TYPO_FIXES) {
+            out = out.replace(regex, replacement);
+        }
+        return out;
+    }
+
+    function getDynamicZipMap() {
+        const map = Object.assign({}, SEED_ZIP_MAP);
+        const hist = getHistoryFromStorage();
+        for (const item of hist) {
+            const addr = (item.address || '').replace(/,\s*USA$/i, '').trim();
+            const m = addr.match(/,\s*([A-Za-z .]+?),\s*([A-Z]{2})\s+(\d{5})$/);
+            if (m) {
+                map[m[3]] = { city: m[1].trim(), state: m[2], tech: item.tech || (map[m[3]] && map[m[3]].tech) || '' };
+            }
+        }
+        return map;
+    }
+
+    // --- 4A. Material-UI Phone Input Mask ((XXX) XXX-XXXX with live remaining placeholders) + Area Code Detection ---
+    const phoneRegionPill = document.getElementById('phoneRegionPill');
+    const muiPhoneWrap = document.getElementById('muiPhoneWrap');
+    const phoneMaskTyped = document.getElementById('phoneMaskTyped');
+    const phoneMaskHint = document.getElementById('phoneMaskHint');
+
+    function buildPhoneMask(rawInput) {
+        let d = String(rawInput || '').replace(/\D/g, '');
+        if (d.length === 11 && d.startsWith('1')) {
+            d = d.slice(1);
+        }
+        d = d.slice(0, 10);
+        if (d.length === 0) {
+            return { formatted: '', remaining: '', digits: '' };
+        }
+        const template = '(   )    -    ';
+        const digitIndices = [1, 2, 3, 6, 7, 8, 10, 11, 12, 13];
+        let splitPos;
+        if (d.length === 3) {
+            splitPos = 6; // "(XXX) "
+        } else if (d.length === 6) {
+            splitPos = 10; // "(XXX) XXX-"
+        } else {
+            splitPos = digitIndices[d.length - 1] + 1;
+        }
+        const chars = template.split('');
+        for (let i = 0; i < d.length; i++) {
+            chars[digitIndices[i]] = d[i];
+        }
+        const fullStr = chars.join('');
+        return {
+            formatted: fullStr.slice(0, splitPos),
+            remaining: fullStr.slice(splitPos),
+            digits: d
+        };
+    }
+
+    function updatePhoneSmartState() {
+        const mask = buildPhoneMask(ui.phoneInput.value);
+        if (ui.phoneInput.value !== mask.formatted) {
+            ui.phoneInput.value = mask.formatted;
+        }
+
+        const hasVal = mask.digits.length > 0;
+        if (muiPhoneWrap) {
+            muiPhoneWrap.classList.toggle('has-value', hasVal);
+        }
+        if (phoneMaskTyped && phoneMaskHint) {
+            if (hasVal) {
+                phoneMaskTyped.textContent = mask.formatted;
+                phoneMaskHint.textContent = mask.remaining;
+            } else {
+                phoneMaskTyped.textContent = '';
+                phoneMaskHint.textContent = '';
+            }
+        }
+
+        const area = mask.digits.slice(0, 3);
+        const region = AREA_CODE_REGIONS[area];
+        if (region && mask.digits.length >= 3) {
+            phoneRegionPill.textContent = region.label;
+            phoneRegionPill.classList.add('visible');
+            window._detectedPhoneRegion = `${region.label} (area code ${area})`;
+            window._detectedState = region.state;
+        } else {
+            phoneRegionPill.classList.remove('visible');
+            window._detectedPhoneRegion = '';
+            window._detectedState = '';
+        }
+    }
+
+    ui.phoneInput.addEventListener('focus', () => {
+        if (muiPhoneWrap) muiPhoneWrap.classList.add('focused');
+        updatePhoneSmartState();
+    });
+    ui.phoneInput.addEventListener('blur', () => {
+        if (muiPhoneWrap) muiPhoneWrap.classList.remove('focused');
+        updatePhoneSmartState();
+    });
+    ui.phoneInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && ui.phoneInput.selectionStart === ui.phoneInput.selectionEnd) {
+            const val = ui.phoneInput.value;
+            const pos = ui.phoneInput.selectionStart;
+            if (pos === val.length && val.length > 0 && /[^0-9]/.test(val[val.length - 1])) {
+                e.preventDefault();
+                let digits = val.replace(/\D/g, '');
+                digits = digits.slice(0, -1);
+                const mask = buildPhoneMask(digits);
+                ui.phoneInput.value = mask.formatted;
+                updatePhoneSmartState();
+                updateLeftBoxState();
+            }
+        }
+    });
+    ui.phoneInput.addEventListener('input', updatePhoneSmartState);
+
+    // --- 4B. Inline Ghost Address Completion & Auto-ZIP Sync ---
+    const addressGhostTyped = document.getElementById('addressGhostTyped');
+    const addressGhostHint = document.getElementById('addressGhostHint');
+    let currentAddressFull = '';
+
+    function syncZipFromAddress(addrStr) {
+        const zipMatch = String(addrStr || '').match(/\b(\d{5})\b/);
+        if (zipMatch && availZipInput) {
+            availZipInput.value = zipMatch[1];
+        }
+    }
+
+    function computeAddressCompletion(raw) {
+        const val = String(raw || '');
+        const trimmed = val.trim();
+        if (trimmed.length < 4) return null;
+        const zipMap = getDynamicZipMap();
+
+        // 1. Street + 5-digit ZIP at end -> e.g. "403 Palomar Ln 75081" -> "403 Palomar Ln, Richardson, TX 75081"
+        const streetZipMatch = trimmed.match(/^(.+?)[,\s]+(\d{5})$/);
+        if (streetZipMatch) {
+            const prefix = streetZipMatch[1].trim();
+            const zip = streetZipMatch[2];
+            const info = zipMap[zip];
+            if (info && !prefix.toLowerCase().includes(info.city.toLowerCase())) {
+                return {
+                    full: `${prefix}, ${info.city}, ${info.state} ${zip}`,
+                    ghostSuffix: ` → ${info.city}, ${info.state} ${zip}`
+                };
+            }
+        }
+
+        // 2. Street + partial city after comma -> e.g. "1575 Frebis Ave, Col" -> suffix "umbus, OH 43206"
+        const commaParts = val.split(',');
+        if (commaParts.length === 2) {
+            const street = commaParts[0].trim();
+            const cityRaw = commaParts[1];
+            const cityQuery = cityRaw.trim().toLowerCase();
+            if (street.length >= 3 && cityQuery.length >= 2 && !/\d{5}/.test(cityQuery)) {
+                const entries = Object.entries(zipMap);
+                const preferredState = window._detectedState || '';
+                entries.sort((a, b) => (b[1].state === preferredState ? 1 : 0) - (a[1].state === preferredState ? 1 : 0));
+                for (const [zip, info] of entries) {
+                    if (info.city.toLowerCase().startsWith(cityQuery)) {
+                        const restOfCity = info.city.slice(cityQuery.length);
+                        const suffix = `${restOfCity}, ${info.state} ${zip}`;
+                        return {
+                            full: `${street}, ${info.city}, ${info.state} ${zip}`,
+                            ghostSuffix: suffix
+                        };
+                    }
+                }
+            }
+        }
+
+        // 3. Exact prefix match from saved history
+        const hist = getHistoryFromStorage();
+        for (const item of hist) {
+            const cleanAddr = (item.address || '').replace(/,\s*USA$/i, '').trim();
+            if (cleanAddr.toLowerCase().startsWith(trimmed.toLowerCase()) && cleanAddr.length > trimmed.length + 2) {
+                return {
+                    full: cleanAddr,
+                    ghostSuffix: cleanAddr.slice(trimmed.length)
+                };
+            }
+        }
+        return null;
+    }
+
+    function updateAddressGhostUI() {
+        const val = ui.address.value;
+        syncZipFromAddress(val);
+        const match = computeAddressCompletion(val);
+        if (match && match.full !== val.trim()) {
+            currentAddressFull = match.full;
+            addressGhostTyped.textContent = val;
+            addressGhostHint.textContent = match.ghostSuffix;
+        } else {
+            currentAddressFull = '';
+            addressGhostTyped.textContent = '';
+            addressGhostHint.textContent = '';
+        }
+    }
+
+    function acceptAddressGhost() {
+        if (!currentAddressFull) return false;
+        ui.address.value = currentAddressFull;
+        syncZipFromAddress(currentAddressFull);
+        currentAddressFull = '';
+        addressGhostTyped.textContent = '';
+        addressGhostHint.textContent = '';
+        updateLeftBoxState();
+        return true;
+    }
+    window._acceptAddressGhost = acceptAddressGhost;
+
+    // --- 4B-2. Google Places API Live Address Dropdown (Strictly DFW, Louisville & Columbus) ---
+    const GOOGLE_PLACES_API_KEY = 'AIzaSyDd5WwvNceHkEcoIXlXnJDifOqMNPcZ1qI';
+    const PLACES_MIN_CHARS = 5;
+    const PLACES_DEBOUNCE_MS = 450;
+    const addressPlacesDropdown = document.getElementById('addressPlacesDropdown');
+    let placesSuggestions = [];
+    let activePlaceIdx = -1;
+    let placesDebounceTimer = null;
+    let placesAbortCtrl = null;
+    let currentPlacesSessionToken = null;
+
+    function getPlacesSessionToken() {
+        if (!currentPlacesSessionToken) {
+            currentPlacesSessionToken = (typeof crypto !== 'undefined' && crypto.randomUUID)
+                ? crypto.randomUUID()
+                : (Date.now().toString(36) + Math.random().toString(36).slice(2));
+        }
+        return currentPlacesSessionToken;
+    }
+
+    // Strict bounding boxes for DFW (TX), Louisville (KY), and Columbus (OH)
+    const SERVICE_METRO_BOUNDS = [
+        {
+            state: 'TX',
+            name: 'DFW',
+            rectangle: {
+                low:  { latitude: 32.40, longitude: -97.60 },
+                high: { latitude: 33.35, longitude: -96.35 }
+            }
+        },
+        {
+            state: 'KY',
+            name: 'Louisville',
+            rectangle: {
+                low:  { latitude: 37.90, longitude: -86.05 },
+                high: { latitude: 38.50, longitude: -85.30 }
+            }
+        },
+        {
+            state: 'OH',
+            name: 'Columbus',
+            rectangle: {
+                low:  { latitude: 39.75, longitude: -83.30 },
+                high: { latitude: 40.25, longitude: -82.65 }
+            }
+        }
+    ];
+
+    function closePlacesDropdown() {
+        if (!addressPlacesDropdown) return;
+        addressPlacesDropdown.classList.remove('open');
+        addressPlacesDropdown.innerHTML = '';
+        placesSuggestions = [];
+        activePlaceIdx = -1;
+    }
+
+    function renderPlacesDropdown() {
+        if (!addressPlacesDropdown) return;
+        if (!placesSuggestions.length || document.activeElement !== ui.address) {
+            closePlacesDropdown();
+            return;
+        }
+        addressPlacesDropdown.innerHTML = placesSuggestions.map((s, idx) => `
+            <button type="button" class="places-item${idx === activePlaceIdx ? ' active' : ''}" data-place-idx="${idx}">
+                <div>
+                    <span class="places-item-main">${escapeHtml(s.mainText)}</span>
+                    <span class="places-item-sub">${escapeHtml(s.secondaryText)}</span>
+                </div>
+            </button>
+        `).join('');
+        addressPlacesDropdown.classList.add('open');
+
+        addressPlacesDropdown.querySelectorAll('.places-item').forEach(btn => {
+            const idx = parseInt(btn.getAttribute('data-place-idx'), 10);
+            btn.addEventListener('mouseenter', () => {
+                activePlaceIdx = idx;
+                addressPlacesDropdown.querySelectorAll('.places-item').forEach((b, i) => {
+                    b.classList.toggle('active', i === activePlaceIdx);
+                });
+            });
+            btn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                selectPlaceSuggestion(idx);
+            });
+        });
+    }
+
+    async function selectPlaceSuggestion(idx) {
+        const chosen = placesSuggestions[idx];
+        if (!chosen) return;
+        closePlacesDropdown();
+        addressGhostTyped.textContent = '';
+        addressGhostHint.textContent = '';
+        currentAddressFull = '';
+
+        const initialClean = chosen.fullText.replace(/,\s*USA$/i, '').trim();
+        ui.address.value = initialClean;
+        syncZipFromAddress(initialClean);
+        if (typeof evaluateZipRegion === 'function') evaluateZipRegion();
+        updateLeftBoxState();
+
+        if (chosen.placeId) {
+            const sessionToken = getPlacesSessionToken();
+            currentPlacesSessionToken = null; // Consume session token on place selection
+            try {
+                const res = await fetch(
+                    `https://places.googleapis.com/v1/places/${encodeURIComponent(chosen.placeId)}?languageCode=en&sessionToken=${encodeURIComponent(sessionToken)}`,
+                    {
+                        method: 'GET',
+                        headers: {
+                            'X-Goog-Api-Key': GOOGLE_PLACES_API_KEY,
+                            'X-Goog-FieldMask': 'formattedAddress'
+                        }
+                    }
+                );
+                if (res.ok) {
+                    const details = await res.json();
+                    const formatted = (details.formattedAddress || initialClean).replace(/,\s*USA$/i, '').trim();
+                    ui.address.value = formatted;
+                    syncZipFromAddress(formatted);
+                    if (typeof evaluateZipRegion === 'function') evaluateZipRegion(true);
+                    updateLeftBoxState();
+                }
+            } catch (err) {
+                console.warn('[Places Details]', err);
+            }
+        }
+    }
+
+    async function fetchPlacesForMetro(query, metro, signal) {
+        const body = {
+            input: query,
+            languageCode: 'en',
+            sessionToken: getPlacesSessionToken(),
+            includedRegionCodes: ['us'],
+            includedPrimaryTypes: ['street_address', 'premise', 'subpremise', 'route'],
+            locationRestriction: {
+                rectangle: metro.rectangle
+            }
+        };
+        const res = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Goog-Api-Key': GOOGLE_PLACES_API_KEY,
+                'X-Goog-FieldMask': 'suggestions.placePrediction.placeId,suggestions.placePrediction.text.text,suggestions.placePrediction.structuredFormat'
+            },
+            body: JSON.stringify(body),
+            signal
+        });
+        if (!res.ok) return [];
+        const data = await res.json();
+        return (data.suggestions || [])
+            .map(item => item.placePrediction)
+            .filter(Boolean)
+            .map(pred => {
+                const fullText = (pred.text && pred.text.text) ? pred.text.text : '';
+                const mainText = (pred.structuredFormat && pred.structuredFormat.mainText && pred.structuredFormat.mainText.text)
+                    ? pred.structuredFormat.mainText.text
+                    : fullText.split(',')[0];
+                const secondaryText = (pred.structuredFormat && pred.structuredFormat.secondaryText && pred.structuredFormat.secondaryText.text)
+                    ? pred.structuredFormat.secondaryText.text.replace(/,\s*USA$/i, '')
+                    : fullText.split(',').slice(1).join(',').replace(/,\s*USA$/i, '').trim();
+                return {
+                    placeId: pred.placeId || '',
+                    fullText,
+                    mainText,
+                    secondaryText,
+                    metroState: metro.state
+                };
+            });
+    }
+
+    async function fetchPlacesAutocomplete(query) {
+        const trimmed = String(query || '').trim();
+        // 1. Minimum 5 characters required before firing autocomplete
+        if (trimmed.length < PLACES_MIN_CHARS) {
+            closePlacesDropdown();
+            return;
+        }
+        if (placesAbortCtrl) {
+            placesAbortCtrl.abort();
+        }
+        placesAbortCtrl = new AbortController();
+        const signal = placesAbortCtrl.signal;
+
+        // If phone area code already identified the state (TX, KY, or OH), query ONLY that metro (1 request instead of 3)
+        const preferredState = window._detectedState || '';
+        const matchedMetro = preferredState
+            ? SERVICE_METRO_BOUNDS.filter(m => m.state === preferredState)
+            : [];
+        const metrosToQuery = matchedMetro.length > 0 ? matchedMetro : SERVICE_METRO_BOUNDS;
+
+        try {
+            const resultsPerMetro = await Promise.all(
+                metrosToQuery.map(m => fetchPlacesForMetro(trimmed, m, signal).catch(() => []))
+            );
+            const seenIds = new Set();
+            const merged = [];
+            for (const list of resultsPerMetro) {
+                for (const item of list.slice(0, 4)) {
+                    const key = item.placeId || item.fullText;
+                    if (!seenIds.has(key)) {
+                        seenIds.add(key);
+                        merged.push(item);
+                    }
+                }
+            }
+            placesSuggestions = merged.slice(0, 6);
+            activePlaceIdx = placesSuggestions.length > 0 ? 0 : -1;
+            renderPlacesDropdown();
+        } catch (err) {
+            if (err.name !== 'AbortError') {
+                console.warn('[Places Autocomplete]', err);
+            }
+        }
+    }
+
+    ui.address.addEventListener('input', () => {
+        updateAddressGhostUI();
+        clearTimeout(placesDebounceTimer);
+        if (ui.address.value.trim().length < PLACES_MIN_CHARS) {
+            closePlacesDropdown();
+            return;
+        }
+        // 2. 450ms debounce after user stops typing
+        placesDebounceTimer = setTimeout(() => {
+            fetchPlacesAutocomplete(ui.address.value);
+        }, PLACES_DEBOUNCE_MS);
+    });
+
+    ui.address.addEventListener('keydown', (e) => {
+        if (addressPlacesDropdown && addressPlacesDropdown.classList.contains('open') && placesSuggestions.length > 0) {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                activePlaceIdx = (activePlaceIdx + 1) % placesSuggestions.length;
+                renderPlacesDropdown();
+                return;
+            }
+            if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                activePlaceIdx = (activePlaceIdx - 1 + placesSuggestions.length) % placesSuggestions.length;
+                renderPlacesDropdown();
+                return;
+            }
+            if (e.key === 'Enter' || e.key === 'Tab') {
+                if (activePlaceIdx >= 0 && activePlaceIdx < placesSuggestions.length) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    selectPlaceSuggestion(activePlaceIdx);
+                    return;
+                }
+            }
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                closePlacesDropdown();
+                return;
+            }
+        }
+        if (e.key === 'Tab' && currentAddressFull) {
+            e.preventDefault();
+            acceptAddressGhost();
+        }
+    });
+
+    ui.address.addEventListener('blur', () => {
+        clearTimeout(placesDebounceTimer);
+        const cleaned = ui.address.value.replace(/,\s*USA$/i, '').trim();
+        if (cleaned !== ui.address.value.trim()) {
+            ui.address.value = cleaned;
+        }
+        syncZipFromAddress(ui.address.value);
+        if (typeof evaluateZipRegion === 'function') evaluateZipRegion();
+        addressGhostTyped.textContent = '';
+        addressGhostHint.textContent = '';
+        setTimeout(closePlacesDropdown, 150);
+    });
+
+    // --- 4C. 3-Step Brand -> Device -> Issue Picker + Inline Low-Opacity Ghost Text ---
+    const issueGhostTyped = document.getElementById('issueGhostTyped');
+    const issueGhostHint = document.getElementById('issueGhostHint');
+    const issueHoverMenu = document.getElementById('issueHoverMenu');
+
+    let currentGhostSuffix = '';
+    let currentFullReplacement = '';
+    let currentMenuOptions = [];
+    let currentStepLabel = '';
+    let activeMenuIdx = 0;
+
+    function analyzeIssueStep(rawText) {
+        const val = String(rawText || '');
+        const trimmed = val.trim();
+
+        // STEP 1 (Empty input): Show Brand options cleanly without any badge or premature ghost text
+        if (!trimmed) {
+            return {
+                stepLabel: '',
+                ghostSuffix: '',
+                fullReplacement: `${BRANDS_LIST[0]} `,
+                menuOptions: BRANDS_LIST.map(b => ({
+                    label: b,
+                    fullText: `${b} `,
+                    suffix: ''
+                }))
+            };
+        }
+
+        const endsWithSpace = /\s$/.test(val);
+        const words = trimmed.split(/\s+/);
+        const lastWord = endsWithSpace ? '' : (words[words.length - 1] || '');
+        const beforeLastWord = endsWithSpace ? val : val.slice(0, val.length - lastWord.length);
+
+        // Detect if a known appliance is already present as a complete word
+        let matchedAppliance = null;
+        let matchedApplianceEndIdx = -1;
+        for (const app of APPLIANCES_LIST) {
+            const m = trimmed.match(new RegExp(`\\b(${app})\\b`, 'i'));
+            if (m) {
+                matchedAppliance = app;
+                matchedApplianceEndIdx = m.index + m[0].length;
+                break;
+            }
+        }
+        if (!matchedAppliance) {
+            const mFridge = trimmed.match(/\b(fridge)\b/i);
+            if (mFridge) {
+                matchedAppliance = 'refrigerator';
+                matchedApplianceEndIdx = mFridge.index + mFridge[0].length;
+            }
+        }
+
+        // Detect if a known brand is at the start
+        let matchedBrand = null;
+        let matchedBrandEndIdx = -1;
+        for (const b of BRANDS_LIST) {
+            const m = val.match(new RegExp(`^\\s*(${b})\\b`, 'i'));
+            if (m) {
+                matchedBrand = b;
+                matchedBrandEndIdx = m[0].length;
+                break;
+            }
+        }
+
+        // STEP 3A: Appliance is already chosen + space -> Offer Issues/Symptoms for that appliance
+        if (matchedAppliance && endsWithSpace) {
+            const afterApp = trimmed.slice(matchedApplianceEndIdx).trim();
+            const symptoms = SYMPTOMS_BY_APPLIANCE[matchedAppliance] || SYMPTOMS_BY_APPLIANCE.default;
+            if (!afterApp) {
+                const topSymptom = symptoms[0];
+                return {
+                    stepLabel: 'Issue',
+                    ghostSuffix: topSymptom,
+                    fullReplacement: val + topSymptom,
+                    menuOptions: symptoms.map(s => ({
+                        label: s,
+                        fullText: val + s,
+                        suffix: s
+                    }))
+                };
+            }
+        }
+
+        // STEP 3B: Appliance is chosen and user is typing the Issue/Symptom
+        if (matchedAppliance && !endsWithSpace) {
+            const appMatchInVal = val.match(new RegExp(`\\b(${matchedAppliance === 'refrigerator' ? 'refrigerator|fridge' : matchedAppliance})\\b`, 'i'));
+            if (appMatchInVal) {
+                const afterAppRaw = val.slice(appMatchInVal.index + appMatchInVal[0].length);
+                const afterAppTrim = afterAppRaw.trimStart();
+                if (afterAppTrim.length > 0) {
+                    const prefixBeforeSymptom = val.slice(0, val.length - afterAppTrim.length);
+                    const symptoms = SYMPTOMS_BY_APPLIANCE[matchedAppliance] || SYMPTOMS_BY_APPLIANCE.default;
+                    const matchingSymptoms = symptoms.filter(s => {
+                        const sLow = s.toLowerCase();
+                        const sNoIs = s.replace(/^is\s+/i, '').toLowerCase();
+                        const qLow = afterAppTrim.toLowerCase();
+                        return (sLow.startsWith(qLow) && sLow !== qLow) || (sNoIs.startsWith(qLow) && sNoIs !== qLow);
+                    });
+                    if (matchingSymptoms.length > 0) {
+                        const first = matchingSymptoms[0];
+                        const cleanTarget = first.toLowerCase().startsWith(afterAppTrim.toLowerCase())
+                            ? first
+                            : first.replace(/^is\s+/i, '');
+                        return {
+                            stepLabel: 'Issue',
+                            ghostSuffix: cleanTarget.slice(afterAppTrim.length),
+                            fullReplacement: prefixBeforeSymptom + cleanTarget,
+                            menuOptions: matchingSymptoms.map(s => {
+                                const t = s.toLowerCase().startsWith(afterAppTrim.toLowerCase()) ? s : s.replace(/^is\s+/i, '');
+                                return {
+                                    label: s,
+                                    fullText: prefixBeforeSymptom + t,
+                                    suffix: t.slice(afterAppTrim.length)
+                                };
+                            })
+                        };
+                    }
+                }
+            }
+        }
+
+        // STEP 2A: Brand is chosen + space (e.g. "Samsung ") and no appliance yet -> Offer Devices
+        if (matchedBrand && !matchedAppliance && endsWithSpace && trimmed.toLowerCase() === matchedBrand.toLowerCase()) {
+            const topApp = APPLIANCES_LIST[0];
+            return {
+                stepLabel: 'Device',
+                ghostSuffix: topApp,
+                fullReplacement: `${val}${topApp} `,
+                menuOptions: APPLIANCES_LIST.map(a => ({
+                    label: a,
+                    fullText: `${val}${a} `,
+                    suffix: a
+                }))
+            };
+        }
+
+        // STEP 2B: Brand is chosen and user is typing the Device (e.g. "Samsung ref" or "Whirlpool w")
+        if (matchedBrand && !matchedAppliance && !endsWithSpace && val.length > matchedBrandEndIdx) {
+            const afterBrandRaw = val.slice(matchedBrandEndIdx);
+            const afterBrandTrim = afterBrandRaw.trimStart();
+            if (afterBrandTrim.length > 0) {
+                const prefixBeforeDevice = val.slice(0, val.length - afterBrandTrim.length);
+                const matchingApps = APPLIANCES_LIST.filter(a => a.toLowerCase().startsWith(afterBrandTrim.toLowerCase()));
+                if (matchingApps.length > 0) {
+                    const topApp = matchingApps[0];
+                    return {
+                        stepLabel: 'Device',
+                        ghostSuffix: topApp.slice(afterBrandTrim.length),
+                        fullReplacement: `${prefixBeforeDevice}${topApp} `,
+                        menuOptions: matchingApps.map(a => ({
+                            label: a,
+                            fullText: `${prefixBeforeDevice}${a} `,
+                            suffix: a.slice(afterBrandTrim.length)
+                        }))
+                    };
+                }
+            }
+        }
+
+        // STEP 1B: User is typing the first word -> Prioritize Brand matches first, then Device matches
+        if (words.length === 1 && !endsWithSpace && lastWord.length >= 1) {
+            const matchingBrands = BRANDS_LIST.filter(b => b.toLowerCase().startsWith(lastWord.toLowerCase()));
+            if (matchingBrands.length > 0) {
+                const topBrand = matchingBrands[0];
+                return {
+                    stepLabel: 'Brand',
+                    ghostSuffix: topBrand.slice(lastWord.length),
+                    fullReplacement: `${beforeLastWord}${topBrand} `,
+                    menuOptions: matchingBrands.map(b => ({
+                        label: b,
+                        fullText: `${beforeLastWord}${b} `,
+                        suffix: b.slice(lastWord.length)
+                    }))
+                };
+            }
+
+            const matchingApps = APPLIANCES_LIST.filter(a => a.toLowerCase().startsWith(lastWord.toLowerCase()));
+            if (matchingApps.length > 0) {
+                const topApp = matchingApps[0];
+                const formattedTop = (/^[A-Z]/.test(lastWord))
+                    ? topApp.charAt(0).toUpperCase() + topApp.slice(1)
+                    : topApp;
+                return {
+                    stepLabel: 'Device',
+                    ghostSuffix: formattedTop.slice(lastWord.length),
+                    fullReplacement: `${beforeLastWord}${formattedTop} `,
+                    menuOptions: matchingApps.map(a => {
+                        const fmt = (/^[A-Z]/.test(lastWord)) ? a.charAt(0).toUpperCase() + a.slice(1) : a;
+                        return {
+                            label: a,
+                            fullText: `${beforeLastWord}${fmt} `,
+                            suffix: fmt.slice(lastWord.length)
+                        };
+                    })
+                };
+            }
+        }
+
+        return { stepLabel: '', ghostSuffix: '', fullReplacement: '', menuOptions: [] };
+    }
+
+    function renderIssueGhostAndMenu() {
+        const val = ui.deviceProblem.value;
+        const step = analyzeIssueStep(val);
+
+        currentMenuOptions = step.menuOptions || [];
+        currentStepLabel = step.stepLabel || '';
+        if (activeMenuIdx >= currentMenuOptions.length) activeMenuIdx = 0;
+
+        if (currentMenuOptions.length > 0 && document.activeElement === ui.deviceProblem) {
+            const chosen = currentMenuOptions[activeMenuIdx] || currentMenuOptions[0];
+            currentGhostSuffix = chosen.suffix;
+            currentFullReplacement = chosen.fullText;
+
+            issueHoverMenu.innerHTML = currentMenuOptions.map((opt, idx) => `
+                <button type="button" class="issue-option-pill${idx === activeMenuIdx ? ' active' : ''}" data-opt-idx="${idx}">
+                    ${escapeHtml(opt.label)}
+                </button>
+            `).join('');
+            issueHoverMenu.classList.add('open');
+
+            issueHoverMenu.querySelectorAll('.issue-option-pill').forEach(btn => {
+                const idx = parseInt(btn.getAttribute('data-opt-idx'), 10);
+                btn.addEventListener('mouseenter', () => {
+                    activeMenuIdx = idx;
+                    const opt = currentMenuOptions[activeMenuIdx];
+                    if (opt) {
+                        currentGhostSuffix = opt.suffix;
+                        currentFullReplacement = opt.fullText;
+                        issueGhostTyped.textContent = val;
+                        issueGhostHint.textContent = currentGhostSuffix;
+                        issueHoverMenu.querySelectorAll('.issue-option-pill').forEach((b, i) => {
+                            b.classList.toggle('active', i === activeMenuIdx);
+                            b.textContent = currentMenuOptions[i].label;
+                        });
+                    }
+                });
+                btn.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    activeMenuIdx = idx;
+                    acceptIssueStep();
+                });
+            });
+        } else {
+            currentGhostSuffix = step.ghostSuffix || '';
+            currentFullReplacement = step.fullReplacement || '';
+            issueHoverMenu.classList.remove('open');
+            issueHoverMenu.innerHTML = '';
+        }
+
+        if (currentGhostSuffix && document.activeElement === ui.deviceProblem) {
+            issueGhostTyped.textContent = val;
+            issueGhostHint.textContent = currentGhostSuffix;
+        } else {
+            issueGhostTyped.textContent = '';
+            issueGhostHint.textContent = '';
+        }
+    }
+
+    function acceptIssueStep() {
+        if (!currentFullReplacement) return false;
+        ui.deviceProblem.value = currentFullReplacement;
+        activeMenuIdx = 0;
+        updateLeftBoxState();
+        // Immediately advance to the next step (Brand -> Device -> Issue)
+        renderIssueGhostAndMenu();
+        return true;
+    }
+
+    function renderIssueChips() {
+        renderIssueGhostAndMenu();
+    }
+
+    ui.deviceProblem.addEventListener('input', () => {
+        activeMenuIdx = 0;
+        renderIssueGhostAndMenu();
+    });
+    ui.deviceProblem.addEventListener('focus', () => {
+        renderIssueGhostAndMenu();
+    });
+    ui.deviceProblem.addEventListener('click', () => {
+        renderIssueGhostAndMenu();
+    });
+    ui.deviceProblem.addEventListener('keydown', (e) => {
+        if (currentMenuOptions.length > 0 && issueHoverMenu.classList.contains('open')) {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                activeMenuIdx = (activeMenuIdx + 1) % currentMenuOptions.length;
+                renderIssueGhostAndMenu();
+                return;
+            }
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                activeMenuIdx = (activeMenuIdx - 1 + currentMenuOptions.length) % currentMenuOptions.length;
+                renderIssueGhostAndMenu();
+                return;
+            }
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                issueHoverMenu.classList.remove('open');
+                issueGhostHint.textContent = '';
+                currentFullReplacement = '';
+                return;
+            }
+        }
+        if ((e.key === 'Enter' || e.key === 'Tab') && currentFullReplacement) {
+            e.preventDefault();
+            acceptIssueStep();
+        }
+    });
+    ui.deviceProblem.addEventListener('blur', () => {
+        const fixed = fixIssueTypos(ui.deviceProblem.value);
+        if (fixed !== ui.deviceProblem.value) {
+            ui.deviceProblem.value = fixed;
+            updateLeftBoxState();
+        }
+        issueGhostTyped.textContent = '';
+        issueGhostHint.textContent = '';
+        setTimeout(() => issueHoverMenu.classList.remove('open'), 150);
+    });
+
+    // ===== #5 PORT 5000 LAUNCHER STATUS CHECK =====
+    const launcherStatusEl = document.getElementById('launcherStatus');
+    async function checkLauncherPort() {
+        if (!launcherStatusEl) return;
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 1800);
+        try {
+            const res = await fetch('http://127.0.0.1:5000/', { signal: ctrl.signal });
+            clearTimeout(t);
+            if (res.ok) {
+                launcherStatusEl.classList.remove('offline');
+                launcherStatusEl.textContent = 'Ready';
+            } else {
+                throw new Error('bad status');
+            }
+        } catch (e) {
+            clearTimeout(t);
+            launcherStatusEl.classList.add('offline');
+            launcherStatusEl.textContent = 'Port 5000 Offline';
+        }
+    }
+    checkLauncherPort();
+    setInterval(checkLauncherPort, 4000);
+
+    restoreDraftFromStorage();
+    updatePhoneSmartState();
+    syncZipFromAddress(ui.address.value);
+    if (typeof evaluateZipRegion === 'function') evaluateZipRegion();
+    renderIssueChips();
     updateLeftBoxState();
     updateRightBoxState();
+
+    document.documentElement.removeAttribute('data-theme');
 
     window.getTechForSelenium = getTechForSelenium;
 })();
