@@ -22,12 +22,12 @@ The exact fields, service mappings, technician mappings, and target pages are ta
 
 | File | Purpose |
 | --- | --- |
-| `automationsystem/appautomation.html` | Front-end form and interaction logic: clipboard fields, copy/save/history features, voice input, address helper, availability UI, and RUN button. |
-| `launch.py` | Local HTTP launcher on `127.0.0.1:5000`. Starts automation processes and exposes availability results to the front end. |
-| `script.py` | Main Selenium workflow. Reads the Service Clipboard tab, fills the order/customer flow, checks whether order creation succeeded, finds the order number, returns to the clipboard, and sends the technician Slack message. |
-| `availability_api.py` | Selenium-based availability workflow. Uses the supplied ZIP/date/mode/technician inputs, interacts with the configured browser pages, and writes availability results to JSON. |
-| `free_windows.json` | Runtime result file shared by the availability process and the front end. It may contain example or stale data in the repository; treat live results as valid only after a fresh successful lookup. |
-| `tempCodeRunnerFile.py` | A temporary duplicate of the availability script. It appears to be an editor-generated file rather than a required application component. |
+| `automationsystem/index.html` | Front-end form and interaction logic: clipboard fields, copy/save/history features, voice input, address helper, availability UI, and RUN button. |
+| `launch.py` | Starts `script/launch.py` for existing shortcuts. |
+| `script/launch.py` | Local HTTP launcher on `127.0.0.1:5000`. Starts automation processes and exposes availability results to the front end. |
+| `script/script.py` | Main Selenium workflow. Reads the Service Clipboard tab, fills the order/customer flow, checks whether order creation succeeded, finds the order number, returns to the clipboard, and sends the technician Slack message. |
+| `script/availability_api.py` | Selenium-based availability workflow. Uses the supplied ZIP/date/mode/technician inputs, interacts with the configured browser pages, and writes availability results to JSON. |
+| `script/free_windows.json` | Runtime result file shared by the availability process and the front end. It may contain example or stale data in the repository; treat live results as valid only after a fresh successful lookup. |
 
 **Current repository caveat:** `launch.py` also tries to start `smart_assign.py` through `/run-smart-assign`, but that file is not present in the current repository tree. That specific route will not work until the file is added or the route is removed/updated. The regular `/run` route uses `script.py`.
 
@@ -58,7 +58,7 @@ Availability lookup uses a separate route through the same local launcher:
 1. The page submits the ZIP code, date, mode, and optional technician selection.
 2. `launch.py` passes these values to `availability_api.py` through environment variables.
 3. The script uses the connected Chrome session to interact with the configured pages.
-4. Results are written to `free_windows.json` and read by the page for display.
+4. Results are written to `script/free_windows.json` and read by the page for display.
 
 The Python process controls an **already-running Chrome session**; it does not create an independent logged-in browser profile. The target websites must be reachable and the session must already be authenticated.
 
@@ -95,14 +95,14 @@ If Chrome is installed under a different path, update the executable path. Sign 
 
 ### 2. Open the Service Clipboard page
 
-Open `automationsystem/appautomation.html` in Chrome or open the deployed page if you have access to it. Keep the page open in the same Chrome session that was launched with remote debugging. The automation searches open tabs for the clipboard form.
+Open `automationsystem/index.html` in Chrome or open the deployed page if you have access to it. Keep the page open in the same Chrome session that was launched with remote debugging. The automation searches open tabs for the clipboard form.
 
 ### 3. Start the local launcher
 
 From the repository root:
 
 ```powershell
-py launch.py
+python launch.py
 ```
 
 The launcher listens on `http://127.0.0.1:5000`. Keep this terminal running while using the local controls.
@@ -139,11 +139,10 @@ The HTML currently contains hard-coded API credential values. They are intention
 ## Known limitations / cleanup opportunities
 
 - `smart_assign.py` is referenced by the launcher but missing from the current repository.
-- `tempCodeRunnerFile.py` appears to duplicate `availability_api.py`; remove it after confirming it is not needed for your local workflow.
 - The repository has no dependency lockfile or `requirements.txt`.
 - AI keys should be rotated and moved out of client-side code.
 - The availability workflow relies on Selenium and the current structure of the external pages, so it may need maintenance when those pages change.
-- The checked-in `free_windows.json` may reflect an old run, not current availability.
+- The checked-in `script/free_windows.json` may reflect an old run, not current availability.
 
 ## Technology
 

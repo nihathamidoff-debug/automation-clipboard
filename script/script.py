@@ -149,7 +149,6 @@ def step1_read_clipboard(driver):
         "address": "address",
         "deviceProblem": "deviceProblem",
         "note": "note",
-        "serviceType": "serviceType",
         "sc": "sc",
         "techSelect": "techSelect"
     }
@@ -618,20 +617,12 @@ def step9_click_next(driver):
 # ----------------------------------------------------------------------
 # Step 10: Select Service Type
 # ----------------------------------------------------------------------
-def step10_select_service_type(driver, service_type):
+def step10_select_service_type(driver, service_type="Residentails Services"):
     print("\n--- STEP 10: Selecting Service Type ---")
     wait = WebDriverWait(driver, WAIT_TIMEOUT, poll_frequency=POLL_FREQ)
 
-    if not service_type:
-        service_type = "Residentails Services"
-    service_type_lower = service_type.lower()
-    if "residential" in service_type_lower:
-        target_word = "Residentails Services"
-    elif "commercial" in service_type_lower:
-        target_word = "Commercial Services"
-    else:
-        target_word = "Residentails Services"
-    print(f"  Clipboard value: '{service_type}' → targeting '{target_word}'")
+    target_word = "Residentails Services"
+    print(f"  Default service type → targeting '{target_word}'")
 
     type_placeholder = "Select service type"
     try:
@@ -765,7 +756,11 @@ def detect_brand(device_problem):
     text = device_problem.lower()
     brand_map = [
         ("sub zero", "Sub Zero"),
+        ("subzero", "Sub Zero"),
+        ("sub-zero", "Sub Zero"),
         ("ge monogram", "GE Monogram"),
+        ("dacor", "Dacor"),
+        ("hotpoint", "Hotpoint"),
         ("frigidaire", "Frigidaire"),
         ("whirlpool", "Whirlpool"),
         ("kitchenaid", "KitchenAid"),
@@ -1095,7 +1090,7 @@ def step16_select_end_time(driver, end_time):
 def step17_select_technician(driver, technician_name):
     name_map = {
         "Fuad":   "Frank",
-        "Fateh":  "Tony",
+        
         "Gudrat": "George",
         "Emin":   "Emin",
         "Sharif": "Sharif",
@@ -1448,19 +1443,6 @@ def step18b_find_order_number(driver, phone_number, first_name, last_name):
     return ""
 
 # ----------------------------------------------------------------------
-# Step 19: Return to Clipboard
-# ----------------------------------------------------------------------
-def step19_return_to_clipboard(driver):
-    print("\n--- STEP 19: Returning to Service Clipboard ---")
-    time.sleep(2)
-
-    CLIPBOARD_URL = "https://automationclipboard.netlify.app/"
-    driver.get(CLIPBOARD_URL)
-    print("✓ Navigated back to Service Clipboard.")
-    show_toast(driver, "Back to clipboard")
-    time.sleep(0.5)
-
-# ----------------------------------------------------------------------
 # Step 20: Send Slack message
 # ----------------------------------------------------------------------
 TECH_TO_SLACK_URL = {
@@ -1474,19 +1456,19 @@ TECH_TO_SLACK_URL = {
 
 def step20_send_slack_message(driver, original_tech, saved_text, order_number=""):
     """
-    Opens Slack in a NEW tab, pastes [saved_text + ", " + ORD] into channel,
-    sends, and closes the tab. Never touches existing Slack tabs.
+    Navigates to Slack in the SAME tab, pastes [saved_text + ", " + ORD] into channel,
+    sends with verification, and waits before caller returns to clipboard.
     """
     print(f"\n--- STEP 20: Sending Slack message for '{original_tech}' ---")
 
     slack_url = TECH_TO_SLACK_URL.get(original_tech)
     if not slack_url:
         print(f"⚠ No Slack URL mapped for '{original_tech}' – skipping.")
-        return
+        return False
 
     if not saved_text:
         print("⚠ No saved clipboard text – skipping.")
-        return
+        return False
 
     # Build final message with ORD appended
     final_text = saved_text
@@ -1496,19 +1478,10 @@ def step20_send_slack_message(driver, original_tech, saved_text, order_number=""
     else:
         print("  ⚠ No ORD number — sending text only")
 
-    print(f"  Opening Slack (new tab): {slack_url}")
-
-    # Save main window handle
-    original_window = driver.current_window_handle
-
-    # Open a brand-new tab
-    driver.execute_script("window.open('about:blank', '_blank');")
-    handles = driver.window_handles
-    new_handle = [h for h in handles if h != original_window][-1]
-    driver.switch_to.window(new_handle)
+    print(f"  Navigating to Slack in same tab: {slack_url}")
     driver.get(slack_url)
 
-    wait = WebDriverWait(driver, 30, poll_frequency=POLL_FREQ)
+    wait = WebDriverWait(driver, 35, poll_frequency=POLL_FREQ)
 
     # Find message input
     message_box = None
@@ -1526,19 +1499,15 @@ def step20_send_slack_message(driver, original_tech, saved_text, order_number=""
             continue
 
     if not message_box:
-        print("✗ Message box not found – closing new tab.")
-        try:
-            driver.close()
-        except Exception:
-            pass
-        driver.switch_to.window(original_window)
-        return
+        print("✗ Message box not found on Slack page.")
+        alert_failure(driver, "SLACK BOX NOT FOUND!")
+        return False
 
     try:
         message_box.click()
     except Exception:
-        driver.execute_script("arguments[0].click();", message_box)
-    time.sleep(0.2)
+        driver.execute_script("arguments[0].click(); arguments[0].focus();", message_box)
+    time.sleep(0.3)
 
     # Put final text into OS clipboard
     try:
@@ -1549,25 +1518,132 @@ def step20_send_slack_message(driver, original_tech, saved_text, order_number=""
         """, final_text)
         print(f"✓ Clipboard set ({len(final_text)} chars)")
     except Exception as e:
-        print(f"⚠ Could not set clipboard: {e}")
-    time.sleep(0.15)
+        print(f"⚠ Could not set clipboard via JS: {e}")
+    time.sleep(0.2)
 
+    # Paste into message box
     ActionChains(driver).key_down(Keys.CONTROL).send_keys("v").key_up(Keys.CONTROL).perform()
     print("✓ Pasted content")
     time.sleep(0.5)
 
-    ActionChains(driver).send_keys(Keys.ENTER).perform()
-    print("✓ Message sent")
-    time.sleep(0.8)
+    # Fallback if paste did not populate message box
+    current_content = (message_box.text or "").strip()
+    if not current_content:
+        print("⚠ Message box empty after paste, falling back to direct send_keys...")
+        try:
+            message_box.send_keys(final_text)
+            time.sleep(0.3)
+        except Exception as e:
+            print(f"⚠ send_keys fallback error: {e}")
 
-    # Close the tab we opened
-    try:
-        driver.close()
-    except Exception:
-        pass
-    driver.switch_to.window(original_window)
-    print("✓ Closed Slack tab, back to main tab")
-    show_toast(driver, f"Slack sent → {original_tech}")
+    # Helper checks
+    def is_box_cleared():
+        try:
+            txt = (message_box.text or "").strip()
+            return txt == ""
+        except Exception:
+            return False
+
+    def is_text_in_messages():
+        try:
+            search_target = order_number if order_number else final_text[:25].strip()
+            if not search_target:
+                return False
+            return bool(driver.execute_script("""
+                const target = arguments[0];
+                const msgs = document.querySelectorAll("[data-qa='message_content'], .c-message_kit__blocks, .c-message__body");
+                for (let i = msgs.length - 1; i >= Math.max(0, msgs.length - 10); i--) {
+                    if (msgs[i].innerText && msgs[i].innerText.includes(target)) {
+                        return true;
+                    }
+                }
+                return false;
+            """, search_target))
+        except Exception:
+            return False
+
+    # Attempt 1: Press Enter
+    print("  Pressing Enter to send...")
+    ActionChains(driver).send_keys(Keys.ENTER).perform()
+    time.sleep(1.0)
+
+    # Verification loop
+    sent_confirmed = False
+    for _ in range(5):
+        if is_box_cleared() or is_text_in_messages():
+            sent_confirmed = True
+            break
+        time.sleep(0.5)
+
+    # Attempt 2: If not confirmed, try clicking the Slack Send button or Ctrl+Enter
+    if not sent_confirmed:
+        print("⚠ Enter did not send message. Looking for Slack Send button...")
+        try:
+            send_btn = None
+            for s_btn_sel in [
+                "button[data-qa='texty_send_button']",
+                "button[aria-label='Send message']",
+                "//button[contains(@aria-label, 'Send message')]",
+                "//button[@data-qa='texty_send_button']"
+            ]:
+                try:
+                    if s_btn_sel.startswith("//"):
+                        send_btn = driver.find_element(By.XPATH, s_btn_sel)
+                    else:
+                        send_btn = driver.find_element(By.CSS_SELECTOR, s_btn_sel)
+                    if send_btn and send_btn.is_displayed():
+                        break
+                except Exception:
+                    continue
+
+            if send_btn:
+                driver.execute_script("arguments[0].click();", send_btn)
+                print("✓ Clicked Slack Send button.")
+                time.sleep(1.0)
+            else:
+                print("  Trying Ctrl+Enter...")
+                ActionChains(driver).key_down(Keys.CONTROL).send_keys(Keys.ENTER).key_up(Keys.CONTROL).perform()
+                time.sleep(1.0)
+        except Exception as e:
+            print(f"⚠ Error on send retry: {e}")
+
+        for _ in range(6):
+            if is_box_cleared() or is_text_in_messages():
+                sent_confirmed = True
+                break
+            time.sleep(0.5)
+
+    if sent_confirmed:
+        print("✅ Slack message CONFIRMED sent!")
+        show_toast(driver, f"Slack sent & confirmed → {original_tech}")
+        time.sleep(1.0)
+
+        CLIPBOARD_URL = "https://automationclipboard.netlify.app/"
+        print(f"  Returning home to: {CLIPBOARD_URL}")
+        driver.get(CLIPBOARD_URL)
+
+        try:
+            WebDriverWait(driver, WAIT_TIMEOUT, poll_frequency=POLL_FREQ).until(
+                lambda d: d.execute_script("return document.readyState") == "complete"
+            )
+            if "automationclipboard.netlify.app" not in (driver.current_url or "").lower():
+                print("✗ Did not return to the Service Clipboard.")
+                alert_failure(driver, "RETURN TO CLIPBOARD FAILED!")
+            else:
+                print("✓ Back at Service Clipboard.")
+                show_toast(driver, "Slack sent — back home")
+        except TimeoutException:
+            print("⚠ Clipboard page did not finish loading.")
+            alert_failure(driver, "CLIPBOARD LOAD FAILED!")
+    else:
+        print("❌ ERROR: Could not confirm that Slack message was sent!")
+        alert_failure(driver, "SLACK MSG NOT SENT!")
+        time.sleep(2.0)
+
+    # Wait a second before returning
+    print("⏳ Waiting a moment before proceeding...")
+    time.sleep(1.0)
+    return sent_confirmed
 
 # ----------------------------------------------------------------------
 # Main
@@ -1596,6 +1672,17 @@ def main():
         show_toast(driver, "Data collected")
 
         saved_copy_text = step_quick_save(driver)
+        if not saved_copy_text:
+            saved_copy_text = " ".join(
+                str(clipboard_data.get(key, "")).strip()
+                for key in (
+                    "firstName", "lastName", "phoneInput", "address",
+                    "deviceProblem", "note", "sc"
+                )
+                if str(clipboard_data.get(key, "")).strip()
+            )
+            if saved_copy_text:
+                print("✓ Rebuilt Slack text from collected clipboard fields.")
 
         print(f"\nAutomatically navigating to {TARGET_URL} ...")
         driver.get(TARGET_URL)
@@ -1618,8 +1705,7 @@ def main():
         print("\n⏳ Waiting for the next page to load...")
         time.sleep(2)
 
-        service_type = clipboard_data.get("serviceType", "Residentails Services")
-        step10_select_service_type(driver, service_type)
+        step10_select_service_type(driver)
 
         device_problem = clipboard_data.get("deviceProblem", "")
         step11_select_appliance_service(driver, device_problem)
@@ -1658,9 +1744,10 @@ def main():
         last_name    = clipboard_data.get("lastName", "")
         order_number = step18b_find_order_number(driver, phone_number, first_name, last_name)
 
-        # ── Step 19 + 20: Return to clipboard, send Slack ──
-        step19_return_to_clipboard(driver)
-        step20_send_slack_message(driver, original_tech, saved_copy_text, order_number)
+        # ── Step 20: Send Slack message in same tab ──
+        slack_sent = step20_send_slack_message(
+            driver, original_tech, saved_copy_text, order_number
+        )
 
         print("\n" + "=" * 60)
         print("✅ AUTOMATION COMPLETED!")

@@ -15,7 +15,7 @@ HOUSECALL_NEW_JOB_URL = "https://pro.housecallpro.com/app/jobs/new"
 
 # Toggle flags:
 # Set SAVE_HOUSECALL_JOB = True when you want it to click the Save button in Housecall Pro.
-SAVE_HOUSECALL_JOB = False
+SAVE_HOUSECALL_JOB = True
 # Set CONTINUE_TO_CLIPBOARD_AND_RUN = True to return to Clipboard -> History -> restore -> click RUN.
 CONTINUE_TO_CLIPBOARD_AND_RUN = True
 
@@ -255,7 +255,7 @@ def step1_read_clipboard(driver):
     data["address"] = (driver.find_element(By.ID, "address").get_attribute("value") or "").strip()
     data["deviceProblem"] = (driver.find_element(By.ID, "deviceProblem").get_attribute("value") or "").strip()
     data["note"] = (driver.find_element(By.ID, "note").get_attribute("value") or "").strip()
-    data["serviceType"] = (driver.find_element(By.ID, "serviceType").get_attribute("value") or "").strip()
+    data["serviceType"] = "Residentails Services"
     data["sc"] = (driver.find_element(By.ID, "sc").get_attribute("value") or "").strip()
 
     try:
@@ -436,7 +436,7 @@ def step2_open_housecall_new_job(driver, clipboard_handle=None):
     WebDriverWait(driver, 25).until(
         lambda d: d.execute_script("return document.readyState") == "complete"
     )
-    time.sleep(2.0)
+    time.sleep(4.0)
     print(f"  Loaded URL: {driver.current_url}")
 
 
@@ -1037,8 +1037,8 @@ def step12_wait_and_click_save_housecall(driver):
     print("STEP 12: Waiting 10 seconds before clicking Save in Housecall Pro...")
     print("=" * 60)
 
-    show_toast(driver, "Waiting 10 seconds before clicking Save...", duration=9500)
-    for remaining in range(10, 0, -1):
+    show_toast(driver, "Saving job in 7 seconds (11s total)...", duration=6500)
+    for remaining in range(7, 0, -1):
         print(f"  Saving in {remaining}s...")
         time.sleep(1.0)
 
@@ -1059,8 +1059,8 @@ def step12_wait_and_click_save_housecall(driver):
         driver.execute_script("arguments[0].click();", save_btn)
 
     print("  ✓ Clicked Housecall Pro Save button.")
-    show_toast(driver, "Clicked Save in Housecall Pro!", duration=2500)
-    time.sleep(2.0)
+    show_toast(driver, "Clicked Save Job! Returning to clipboard in 4s...", duration=3500)
+    time.sleep(4.0)
 
 
 def step13_return_to_clipboard_restore_history_and_run(driver, data):
@@ -1221,7 +1221,7 @@ def main():
             print("STEP 12: SAVE_HOUSECALL_JOB is False — waiting 10 seconds without clicking Save...")
             print("=" * 60)
             show_toast(driver, "Save skipped (optional mode) — waiting 10s...", duration=9500)
-            for remaining in range(10, 0, -1):
+            for remaining in range(7, 0, -1):
                 print(f"  Continuing in {remaining}s...")
                 time.sleep(1.0)
 

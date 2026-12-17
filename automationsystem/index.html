@@ -396,8 +396,9 @@
         .quick-action-btn:hover { background: var(--accent); color: white; border-color: var(--accent); }
 
         /* ===== SERVICE + COST ===== */
-        .service-cost-row { display: grid; grid-template-columns: 2fr 1fr; gap: 0.5rem; }
-        .service-cost-row select, .service-cost-row input { padding: 0.55rem 0.7rem; font-size: 0.83rem; }
+        .service-cost-row { display: flex; gap: 0.5rem; }
+        .service-cost-row input { width: 105px; flex-shrink: 0; padding: 0.55rem 0.7rem; font-size: 0.83rem; text-align: center; }
+        .service-cost-row .voice-toggle-btn { flex: 1; width: auto; justify-content: center; }
 
         /* ===== VOICE BUTTON (long line, subtle) ===== */
         .voice-toggle-btn {
@@ -814,6 +815,106 @@
             background: #111827 !important;
             overflow: hidden;
         }
+        /* ===== RESCHEDULE & CANCEL INLINE BOX ===== */
+        .reschedule-inline-box {
+            display: none;
+            align-items: center;
+            gap: 0.45rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.65rem;
+            padding: 0.55rem 0.7rem;
+            border-radius: 12px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+        }
+        .reschedule-inline-box.open {
+            display: flex;
+        }
+        .reschedule-ord-group {
+            display: inline-flex;
+            align-items: center;
+            background: #0f172a;
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            border-radius: 9px;
+            overflow: hidden;
+            height: 36px;
+        }
+        .reschedule-ord-group:focus-within {
+            border-color: var(--accent-light);
+            box-shadow: 0 0 0 3px rgba(var(--accent-light-rgb), 0.16);
+        }
+        .reschedule-ord-prefix {
+            padding: 0 0.35rem 0 0.65rem;
+            font-size: 0.8rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            color: #93c5fd;
+            user-select: none;
+            white-space: nowrap;
+        }
+        #rescheduleOrdInput,
+        #cancelOrdInput {
+            width: 82px;
+            border: none !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            padding: 0.4rem 0.55rem 0.4rem 0 !important;
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #f8fafc;
+            outline: none;
+        }
+        #rescheduleDateSelect,
+        #rescheduleStartTime,
+        #rescheduleEndTime {
+            width: auto;
+            min-width: 112px;
+            height: 36px;
+            padding: 0.4rem 0.6rem;
+            font-size: 0.8rem;
+            border-radius: 9px;
+        }
+        .reschedule-divider {
+            width: 1px;
+            height: 24px;
+            background: rgba(148, 163, 184, 0.28);
+            margin: 0 0.2rem 0 auto;
+        }
+        #cancelReasonInput {
+            width: 165px;
+            height: 36px;
+            padding: 0.4rem 0.65rem;
+            font-size: 0.8rem;
+            border-radius: 9px;
+        }
+        .cancel-inline-btn {
+            padding: 0.5rem 0.9rem;
+            height: 36px;
+            background: linear-gradient(180deg, rgba(185, 28, 28, 0.72) 0%, rgba(127, 29, 29, 0.92) 100%) !important;
+            color: #fee2e2 !important;
+            border: 1px solid rgba(248, 113, 113, 0.45) !important;
+            border-radius: 9px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+            font-family: inherit;
+            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.35);
+            transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .cancel-inline-btn:hover {
+            background: linear-gradient(180deg, rgba(220, 38, 38, 0.85) 0%, rgba(153, 27, 27, 0.98) 100%) !important;
+            border-color: rgba(252, 165, 165, 0.65) !important;
+            transform: translateY(-1px);
+        }
+        .cancel-inline-btn:active {
+            transform: translateY(0) scale(0.98);
+        }
+        .cancel-inline-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
     </style>
 </head>
 <body>
@@ -958,20 +1059,18 @@
                         </div>
                     </div>
 
-                    <!-- Service Type + Cost -->
+                    <!-- Service Cost -->
                     <div class="field" style="margin-top: 0.3rem;">
                         <div class="service-cost-row">
-                            <select id="serviceType">
-                                <option value="Residentails Services">Residentails Services</option>
-                                <option value="Commercial Services">Commercial Services</option>
-                            </select>
+                            <button id="voicePanelToggle" class="voice-toggle-btn">Voice Input</button>
                             <input type="number" id="sc" value="99" min="9" max="500" step="20">
+        
                         </div>
                         <span id="scPreview" style="display:none;">99</span>
                     </div>
 
                                        <!-- Voice (bottom) -->
-                    <button id="voicePanelToggle" class="voice-toggle-btn">Voice Input</button>
+
                     <div id="voicePanel" class="voice-inline-panel">
                         <div id="voiceTranscript" class="voice-transcript">Live transcript will appear here...</div>
                         <div class="voice-controls">
@@ -1067,7 +1166,35 @@
 
             <!-- ===== BOX 3: BOTTOM ACTIONS ===== -->
             <div class="section-box" style="padding: 0.8rem;">
-                <div class="button-row">
+                <div class="reschedule-inline-box" id="rescheduleBox">
+                            <div class="reschedule-ord-group">
+                                <span class="reschedule-ord-prefix">ORD-</span>
+                                <input type="text" id="rescheduleOrdInput" placeholder="1938" inputmode="numeric" autocomplete="off">
+                            </div>
+                            <select id="rescheduleDateSelect">
+                                <option value="Today" selected>Today</option>
+                                <option value="Tomorrow">Tomorrow</option>
+                                <option value="Monday">Monday</option>
+                                <option value="Tuesday">Tuesday</option>
+                                <option value="Wednesday">Wednesday</option>
+                                <option value="Thursday">Thursday</option>
+                                <option value="Friday">Friday</option>
+                                <option value="Saturday">Saturday</option>
+                                <option value="Sunday">Sunday</option>
+                            </select>
+                            <select id="rescheduleStartTime"></select>
+                            <select id="rescheduleEndTime"></select>
+                            <button type="button" id="rescheduleFetchBtn" class="fetch-mini-btn">Fetch</button>
+                            <span class="reschedule-divider" aria-hidden="true"></span>
+                            <div class="reschedule-ord-group">
+                                <span class="reschedule-ord-prefix">ORD-</span>
+                                <input type="text" id="cancelOrdInput" placeholder="1938" inputmode="numeric" autocomplete="off">
+                            </div>
+                            <input type="text" id="cancelReasonInput" placeholder="Reason (optional)" autocomplete="off">
+                            <button type="button" id="cancelOrderBtn" class="cancel-inline-btn">Cancel</button>
+                        </div>
+                        <div class="button-row">
+                    <button class="secondary" id="rescheduleToggleBtn" title="Open Reschedule Box">Reschedule</button>
                     <button class="primary" id="copyAllBtn" title="Shortcut: Ctrl+Shift+C">Copy all</button>
                     <button class="quick-save-btn" id="quickSaveBtn" title="Shortcut: Ctrl+S">Save</button>
                     <button class="secondary" id="historyBtn">History</button>
@@ -1228,7 +1355,6 @@
         historyList: document.getElementById('historyList'),
         toast: document.getElementById('toast'),
         selectedDayDate: document.getElementById('selectedDayDate'),
-        serviceType: document.getElementById('serviceType'),
         modelNumber: document.getElementById('modelNumber'),
         emailInput: document.getElementById('emailInput')
     };
@@ -1373,11 +1499,6 @@
         ui.endTime.selectedIndex = newIndex;
     }
     ui.startTime.addEventListener('change', updateEndTimeBasedOnStart);
-
-    ui.serviceType.addEventListener('change', () => {
-        ui.sc.value = (ui.serviceType.value === 'Commercial Services') ? 129 : 99;
-        updateScPreview();
-    });
 
     ui.techSelect.addEventListener('change', () => {
         if (ui.techSelect.value === 'Sharif') {
@@ -1538,7 +1659,7 @@
             startTime: ui.startTime.value,
             endTime: ui.endTime.value,
             sc: ui.sc.value,
-            serviceType: ui.serviceType.value,
+            serviceType: 'Residentails Services',
             tech: ui.techSelect.value,
             note: ui.note.value.trim(),
             summary: buildText()
@@ -1650,7 +1771,6 @@
         ui.startTime.value = '9:00 AM';
         updateEndTimeBasedOnStart();
         ui.sc.value = '99';
-        ui.serviceType.value = 'Residentails Services';
         internalNoteToggle.checked = false;
         internalNoteField.classList.remove('visible');
         modelToggle.checked = false;
@@ -1702,7 +1822,6 @@
         ui.startTime.value = item.startTime || '9:00 AM';
         ui.endTime.value = item.endTime || '12:00 PM';
         ui.sc.value = item.sc || '99';
-        if (item.serviceType) ui.serviceType.value = item.serviceType;
         ui.techSelect.value = item.tech || '';
         ui.note.value = item.note || '';
         if (typeof updatePhoneSmartState === 'function') updatePhoneSmartState();
@@ -2000,6 +2119,148 @@
             btn.disabled = false;
         }
     });
+
+    // ===== RESCHEDULE & CANCEL ORDER BOX & AUTOMATION =====
+    const rescheduleToggleBtn  = document.getElementById('rescheduleToggleBtn');
+    const rescheduleBox        = document.getElementById('rescheduleBox');
+    const rescheduleOrdInput   = document.getElementById('rescheduleOrdInput');
+    const rescheduleDateSelect = document.getElementById('rescheduleDateSelect');
+    const rescheduleStartTime  = document.getElementById('rescheduleStartTime');
+    const rescheduleEndTime    = document.getElementById('rescheduleEndTime');
+    const rescheduleFetchBtn   = document.getElementById('rescheduleFetchBtn');
+    const cancelOrdInput       = document.getElementById('cancelOrdInput');
+    const cancelReasonInput    = document.getElementById('cancelReasonInput');
+    const cancelOrderBtn       = document.getElementById('cancelOrderBtn');
+
+    if (rescheduleStartTime && rescheduleEndTime) {
+        times.forEach(t => {
+            rescheduleStartTime.appendChild(new Option(t, t));
+            rescheduleEndTime.appendChild(new Option(t, t));
+        });
+        rescheduleStartTime.value = '9:00 AM';
+        rescheduleEndTime.value = '12:00 PM';
+        rescheduleStartTime.addEventListener('change', () => {
+            const sIdx = rescheduleStartTime.selectedIndex;
+            if (sIdx !== -1) {
+                rescheduleEndTime.selectedIndex = Math.min(sIdx + 3, times.length - 1);
+            }
+        });
+    }
+
+    if (rescheduleDateSelect) {
+        Array.from(ui.daySelect.options).forEach(opt => {
+            const dAttr = opt.getAttribute('data-date');
+            const rOpt = rescheduleDateSelect.querySelector(`option[value="${opt.value}"]`);
+            if (rOpt && dAttr) rOpt.setAttribute('data-date', dAttr);
+        });
+    }
+
+    if (rescheduleToggleBtn && rescheduleBox) {
+        rescheduleToggleBtn.addEventListener('click', () => {
+            const isOpen = rescheduleBox.classList.toggle('open');
+            if (isOpen && rescheduleOrdInput) {
+                rescheduleOrdInput.focus();
+            }
+        });
+    }
+
+    function bindOrdNumericInput(inputEl, submitBtn) {
+        if (!inputEl) return;
+        inputEl.addEventListener('input', () => {
+            inputEl.value = inputEl.value.replace(/^ORD-?/i, '').replace(/\D/g, '');
+        });
+        inputEl.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                if (submitBtn && !submitBtn.disabled) submitBtn.click();
+            }
+        });
+    }
+
+    async function postLauncherAction(btn, endpoint, payload, startedMsg, actionLabel) {
+        const origText = btn ? btn.textContent : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = '…';
+        }
+        try {
+            const res = await fetch(`http://127.0.0.1:5000${endpoint}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json().catch(() => null);
+            if (!res.ok || !data) {
+                showToast(`${actionLabel} launcher returned an error`);
+            } else if (data.status === 'started') {
+                showToast(startedMsg);
+            } else if (data.status === 'already_running') {
+                showToast(`${actionLabel} automation is already running`);
+            } else {
+                showToast(data.message || `${actionLabel} launcher response unknown`);
+            }
+        } catch (err) {
+            showToast('Selenium launcher is not running (port 5000)');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = origText;
+            }
+        }
+    }
+
+    bindOrdNumericInput(rescheduleOrdInput, rescheduleFetchBtn);
+    bindOrdNumericInput(cancelOrdInput, cancelOrderBtn);
+
+    if (cancelReasonInput) {
+        cancelReasonInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                if (cancelOrderBtn && !cancelOrderBtn.disabled) cancelOrderBtn.click();
+            }
+        });
+    }
+
+    if (rescheduleFetchBtn) {
+        rescheduleFetchBtn.addEventListener('click', () => {
+            const ordNum = (rescheduleOrdInput ? rescheduleOrdInput.value : '').replace(/^ORD-?/i, '').trim();
+            if (!ordNum) {
+                showToast('Enter an ORD number first (e.g. 1938)');
+                if (rescheduleOrdInput) rescheduleOrdInput.focus();
+                return;
+            }
+            const dateLabel = rescheduleDateSelect ? rescheduleDateSelect.value : 'Today';
+            const computedDate = calculateDateFromLabel(dateLabel);
+            const startVal = rescheduleStartTime ? rescheduleStartTime.value : '9:00 AM';
+            const endVal = rescheduleEndTime ? rescheduleEndTime.value : '12:00 PM';
+            postLauncherAction(
+                rescheduleFetchBtn,
+                '/run-reschedule',
+                { ord: ordNum, date: computedDate, start_time: startVal, end_time: endVal },
+                `Rescheduling ORD-${ordNum}...`,
+                'Reschedule'
+            );
+        });
+    }
+
+    if (cancelOrderBtn) {
+        cancelOrderBtn.addEventListener('click', () => {
+            const ordNum = (cancelOrdInput ? cancelOrdInput.value : '').replace(/^ORD-?/i, '').trim();
+            if (!ordNum) {
+                showToast('Enter an ORD number first (e.g. 1938)');
+                if (cancelOrdInput) cancelOrdInput.focus();
+                return;
+            }
+            const reasonVal = cancelReasonInput ? cancelReasonInput.value.trim() : '';
+            postLauncherAction(
+                cancelOrderBtn,
+                '/run-cancel',
+                { ord: ordNum, reason: reasonVal },
+                `Canceling ORD-${ordNum}...`,
+                'Cancel'
+            );
+        });
+    }
     document.addEventListener('keydown', (e) => {
         const mod = e.ctrlKey || e.metaKey;
         if (mod && !e.shiftKey && (e.key === 'b' || e.key === 'B')) {
@@ -2371,7 +2632,8 @@ Return JSON:
       "75063", "75067", "75068", "75077", "75150",
       "75203", "75207", "75211", "75219", "75229",
       "75261", "76012", "76028", "76034", "76039",
-      "76040", "76051", "76063", "76092", "76248"
+      "76040", "76051", "76063", "76092", "76248",
+      "75006", "75036", "76210", "76262"
     ];
 
     // 2. Gudrat Exclusive (East / Northeast) — 30 ZIPs
@@ -2381,26 +2643,34 @@ Return JSON:
       "75044", "75070", "75075", "75081", "75082",
       "75093", "75094", "75097", "75098", "75204",
       "75206", "75208", "75214", "75227", "75228",
-      "75230", "75238", "75243", "75248", "75287"
+      "75230", "75238", "75243", "75248", "75287",
+      "75041", "75042", "75043", "75078", "75087",
+      "75149", "75173", "75205", "75215", "75216",
+      "75218", "75223", "75225", "75232", "75234",
+      "75240", "75241", "75244", "75252"
     ];
 
     // 3. Shared / Boundary Zones — 2 ZIPs
     const sharedZipCodes = [
-      "75006", "75007"
+      "75007"
     ];
 
     const sharifZipCodes = [
       "43004", "43016", "43054", "43065", "43081", "43082",
       "43110", "43147", "43201", "43206", "43209", "43212",
       "43213", "43214", "43219", "43220", "43221", "43224",
-      "43227", "43228", "43229", "43230", "43232", "43235"
+      "43227", "43228", "43229", "43230", "43232", "43235",
+      "43068", "43204", "43231"
     ];
+    
 
     const louisvilleZipCodes = [
       "40031", "40047", "40059", "40065", "40118", "40165",
       "40204", "40207", "40209", "40211", "40214", "40215",
       "40216", "40218", "40220", "40222", "40229", "40241",
-      "40242", "40243", "40245", "40258", "40272", "40291"
+      "40242", "40243", "40245", "40258", "40272", "40291",
+      "40014", "40026", "40160", "40203", "40205", "40210",
+       "40212", "40219", "40223", "40299"
     ];
 
     const sharedZipSet = new Set(sharedZipCodes);
@@ -2687,7 +2957,7 @@ Return JSON:
         smartState.fetchedTech = directTech || '';
         const loadingText = isDirectMode
             ? `Fetching Smart Assign times for ${availTechSelect.options[availTechSelect.selectedIndex].text}…`
-            : 'Waiting for you to pick a tech on Maps (press 1-5)…';
+            : 'Waiting for you to 1pick a tech on Maps (press 1-5)…';
 
         resultsBox.classList.add('open');
         resultsBox.classList.remove('collapsed');
@@ -2918,9 +3188,7 @@ Return JSON:
                 modelNumber: ui.modelNumber.value,
                 emailChecked: emailToggle.checked,
                 email: ui.emailInput.value,
-                serviceType: ui.serviceType.value,
                 sc: ui.sc.value,
-            serviceType: ui.serviceType.value,
                 daySelect: ui.daySelect.value,
                 startTime: ui.startTime.value,
                 endTime: ui.endTime.value,
@@ -2959,7 +3227,6 @@ Return JSON:
                 emailField.classList.toggle('visible', emailToggle.checked);
             }
             if (d.email !== undefined) ui.emailInput.value = d.email;
-            if (d.serviceType !== undefined) ui.serviceType.value = d.serviceType;
             if (d.sc !== undefined) ui.sc.value = d.sc;
             if (d.daySelect !== undefined) ui.daySelect.value = d.daySelect;
             if (d.startTime !== undefined) setSelectValue(ui.startTime, d.startTime);
@@ -2974,7 +3241,7 @@ Return JSON:
         }
     }
 
-    [ui.note, ui.modelNumber, ui.emailInput, ui.serviceType, availZipInput, availDateSelect].forEach(el => {
+    [ui.note, ui.modelNumber, ui.emailInput, availZipInput, availDateSelect].forEach(el => {
         if (el) {
             el.addEventListener('input', saveDraftToStorage);
             el.addEventListener('change', saveDraftToStorage);
@@ -3054,17 +3321,23 @@ Return JSON:
         '812': { label: 'Louisville, KY', state: 'KY', defaultCity: 'Louisville, KY' }
     };
 
-    const BRANDS_LIST = ['Samsung', 'Whirlpool', 'GE', 'Maytag', 'LG', 'Frigidaire', 'KitchenAid', 'Bosch', 'Kenmore', 'Hotpoint'];
-    const APPLIANCES_LIST = ['washer', 'dryer', 'refrigerator', 'oven', 'dishwasher', 'stove', 'icemaker'];
+    const BRANDS_LIST = [
+        'Samsung', 'Whirlpool', 'GE', 'Maytag', 'LG', 'Frigidaire',
+        'KitchenAid', 'Bosch', 'Kenmore', 'Hotpoint',
+        'Thermador', 'Viking', 'Electrolux', 'Dacor', 'SubZero', 'Miele'
+    ];
+    const APPLIANCES_LIST = ['washer', 'dryer', 'refrigerator', 'oven', 'dishwasher', 'stove', 'microwave', 'icemaker'];
+    const COMMON_TAIL_SYMPTOMS = ['showing error code:', 'installation service'];
     const SYMPTOMS_BY_APPLIANCE = {
-        washer: ['is not spinning', 'is not draining', 'is leaking water', 'is making noise', 'is not working', 'stuck on cycle', 'does not start'],
-        dryer: ['is not heating', 'is not drying', 'is making a noise', 'is not working', 'belt issue', 'is not turning on', 'drum is stuck'],
-        refrigerator: ['is not cooling', 'icemaker is not working', 'is leaking water', 'is making sound', 'not keeping temperature', 'is not working'],
-        icemaker: ['is not working', 'is not cooling', 'stopped working', 'is leaking water'],
-        oven: ['is not heating', 'is not working', 'does not get hot', 'randomly shutting off', 'is not turning on'],
-        stove: ['is not turning on', 'burner does not work', 'not staying lit', 'is not working', 'showing error code'],
-        dishwasher: ['is leaking', 'is not working', 'is not draining', 'is not drying the dishes', 'not running full cycle', 'is making a sound', 'shows error'],
-        default: ['is not working', 'is not heating', 'is not cooling', 'is not spinning', 'is not draining', 'is leaking water', 'is making a noise']
+        washer: ['is not spinning', 'is not draining', 'is leaking water', 'is making noise', 'is not working', 'belt issue', 'gasket issue', 'stuck on cycle', 'does not start', ...COMMON_TAIL_SYMPTOMS],
+        dryer: ['is not heating', 'is not drying', 'is making a noise', 'is not working', 'belt issue', 'gasket issue', 'is not turning on', 'drum is stuck', ...COMMON_TAIL_SYMPTOMS],
+        refrigerator: ['is not cooling', 'defrost issue', 'gasket issue', 'icemaker is not working', 'is leaking water', 'is making sound', 'not keeping temperature', 'is not working', ...COMMON_TAIL_SYMPTOMS],
+        icemaker: ['is not working', 'is not cooling', 'defrost issue', 'stopped working', 'is leaking water', ...COMMON_TAIL_SYMPTOMS],
+        oven: ['is not heating', 'glass broken', 'gasket issue', 'is not working', 'does not get hot', 'randomly shutting off', 'is not turning on', ...COMMON_TAIL_SYMPTOMS],
+        microwave: ['is not heating', 'is not rotating', 'timer issue', 'glass broken', 'buttons are not working', 'is not working', 'is not turning on', ...COMMON_TAIL_SYMPTOMS],
+        stove: ['is not turning on', 'burner does not work', 'is not heating', 'glass broken', 'not staying lit', 'is not working', ...COMMON_TAIL_SYMPTOMS],
+        dishwasher: ['is leaking', 'is not working', 'is not draining', 'is not drying the dishes', 'gasket issue', 'not running full cycle', 'is making a sound', 'shows error', ...COMMON_TAIL_SYMPTOMS],
+        default: ['is not working', 'is not heating', 'is not cooling', 'is not spinning', 'is not draining', 'is leaking water', 'is making a noise', 'belt issue', 'gasket issue', 'defrost issue', 'glass broken', ...COMMON_TAIL_SYMPTOMS]
     };
 
     const SEED_ISSUES = [

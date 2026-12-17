@@ -15,7 +15,11 @@ from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.support.ui import WebDriverWait, Select
 from selenium.webdriver.support import expected_conditions as EC
-from selenium.common.exceptions import TimeoutException, NoSuchElementException
+from selenium.common.exceptions import (
+    TimeoutException,
+    NoSuchElementException,
+    StaleElementReferenceException,
+)
 
 
 DEBUGGER_ADDRESS = "127.0.0.1:9222"
@@ -26,6 +30,12 @@ SMART_ASSIGN_URL = "https://saas.solutionappliancesrepair.com/smart-assign"
 LAUNCHER_DIR = os.path.dirname(os.path.abspath(__file__))
 FREE_WINDOWS_FILE = os.path.join(LAUNCHER_DIR, "free_windows.json")
 
+WAIT_IGNORED_EXCEPTIONS = (
+    NoSuchElementException,
+    StaleElementReferenceException,
+    AttributeError,
+)
+
 AVAILABLE_TIMEFRAMES = [
     "9-12", "10-1", "11-2", "12-3", "1-4", "2-5",
     "3-5", "4-7", "5-8", "6-8", "7-9"
@@ -34,8 +44,8 @@ AVAILABLE_TIMEFRAMES = [
 TECHNICIANS = [
     "Emin Mammad",
     "George Muradi",
-    "Tony Ali",
     "Sharif Aa",
+    "Edem Sary",
 ]
 
 ENV_ZIP      = os.environ.get("SMART_ZIP", "").strip()
@@ -84,6 +94,11 @@ def open_new_tab(driver, url):
 
 # ---------- read inputs ----------
 def get_inputs(driver):
+    if ENV_MODE == "direct" and ENV_TECH:
+        date_val = ENV_DATE or datetime.now().strftime("%m/%d/%Y")
+        print(f"✓ Direct tech mode: tech={ENV_TECH}, date={date_val}")
+        return ENV_ZIP, date_val, "direct", ENV_TECH
+
     if ENV_ZIP:
         print(f"✓ Zip from env: {ENV_ZIP}")
         return ENV_ZIP, ENV_DATE, ENV_MODE, ENV_TECH
@@ -96,7 +111,7 @@ def get_inputs(driver):
     driver.switch_to.window(handle)
 
     try:
-        box = WebDriverWait(driver, 5, poll_frequency=FAST_POLL).until(
+        box = WebDriverWait(driver, 5, poll_frequency=FAST_POLL, ignored_exceptions=WAIT_IGNORED_EXCEPTIONS).until(
             EC.presence_of_element_located((By.ID, "mapsSearchInput"))
         )
         zip_val = (box.get_attribute("value") or "").strip()
@@ -124,7 +139,7 @@ def open_maps_and_search(driver, query, zoom_level=12):
 
     # ⚡ 1.5s max — just enough for the canvas to exist
     try:
-        WebDriverWait(driver, 1.5, poll_frequency=FAST_POLL).until(
+        WebDriverWait(driver, 1.5, poll_frequency=FAST_POLL, ignored_exceptions=WAIT_IGNORED_EXCEPTIONS).until(
             lambda d: d.find_elements(By.ID, "scene") or d.find_elements(By.TAG_NAME, "canvas")
         )
     except TimeoutException:
@@ -148,7 +163,7 @@ def open_maps_and_search(driver, query, zoom_level=12):
 
 # ---------- pick tech ----------
 def inject_picker_and_wait(driver, handle):
-    print("\n--- Injecting tech picker (press 1-4) ---")
+    print("\n--- Injecting tech picker (press 1-5) ---")
     try:
         bring_to_front(driver, handle)
     except Exception:
@@ -156,7 +171,7 @@ def inject_picker_and_wait(driver, handle):
 
     # ⚡ Wait for body to exist before injecting
     try:
-        WebDriverWait(driver, 3, poll_frequency=FAST_POLL).until(
+        WebDriverWait(driver, 3, poll_frequency=FAST_POLL, ignored_exceptions=WAIT_IGNORED_EXCEPTIONS).until(
             lambda d: d.execute_script("return !!(document.body && document.body.children.length)")
         )
     except TimeoutException:
@@ -173,7 +188,7 @@ def inject_picker_and_wait(driver, handle):
         p.style.cssText = 'position:fixed;top:20px;right:20px;background:#111827;border:2px solid #60a5fa;border-radius:12px;padding:12px;z-index:2147483647;box-shadow:0 10px 30px rgba(0,0,0,0.6);font-family:Arial,sans-serif;min-width:240px;';
 
         const t = document.createElement('div');
-        t.innerText = 'Pick a technician  (press 1-4)';
+        t.innerText = 'Pick a technician  (press 1-5)';
         t.style.cssText = 'color:#94a3b8;font-size:11px;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px;';
         p.appendChild(t);
 
@@ -228,13 +243,17 @@ def inject_picker_and_wait(driver, handle):
     """.replace("__TECHS__", json.dumps(TECHNICIANS))
 
     driver.execute_script(js)
-    print("✓ Picker injected — press 1-4…")
+    print("✓ Picker injected — press 1-5…")
 
     # ⚡ Poll every 20ms for max responsiveness
     selected = None
     while selected is None:
         try:
             selected = driver.execute_script("return window.__selectedTech || null;")
+            if not selected:
+                panel_exists = driver.execute_script("return !!document.getElementById('tech-picker-panel');")
+                if not panel_exists:
+                    driver.execute_script(js)
         except Exception:
             selected = None
         if selected is None:
@@ -260,7 +279,7 @@ def fill_smart_assign_date(driver, date_str):
     mdy = f"{mm:02d}/{dd:02d}/{yyyy}"
 
     print(f"\n--- Setting #smartAssignDate = {mdy} ---")
-    wait = WebDriverWait(driver, WAIT_TIMEOUT, poll_frequency=FAST_POLL)
+    wait = WebDriverWait(driver, WAIT_TIMEOUT, poll_frequency=FAST_POLL, ignored_exceptions=WAIT_IGNORED_EXCEPTIONS)
     field = wait.until(EC.element_to_be_clickable((By.ID, "smartAssignDate")))
     driver.execute_script("arguments[0].scrollIntoView({block:'center'});", field)
 
@@ -296,7 +315,7 @@ def click_technician(driver, tech_name):
         f"contains(normalize-space(text()), '{tech_name}')]"
     )
     try:
-        el = WebDriverWait(driver, 1.0, poll_frequency=FAST_POLL).until(
+        el = WebDriverWait(driver, 1.0, poll_frequency=FAST_POLL, ignored_exceptions=WAIT_IGNORED_EXCEPTIONS).until(
             EC.element_to_be_clickable((By.XPATH, full_xpath))
         )
         driver.execute_script("arguments[0].scrollIntoView({block:'center'});", el)
@@ -314,7 +333,7 @@ def click_technician(driver, tech_name):
         f"contains(normalize-space(text()), '{first}')]"
     )
     try:
-        el = WebDriverWait(driver, 1.0, poll_frequency=FAST_POLL).until(
+        el = WebDriverWait(driver, 1.0, poll_frequency=FAST_POLL, ignored_exceptions=WAIT_IGNORED_EXCEPTIONS).until(
             EC.element_to_be_clickable((By.XPATH, fallback_xpath))
         )
         driver.execute_script("arguments[0].scrollIntoView({block:'center'});", el)
@@ -516,13 +535,16 @@ def main():
         # ── 2. Read inputs ──
         zip_val, date_val, mode, tech_val = get_inputs(driver)
 
-        # ── 3. Open Google Maps ──
-        maps_handle = open_maps_and_search(driver, zip_val)
-
-        # ── 4. Pick technician ──
+        # ── 3 & 4. Direct Tech Mode vs Google Maps Mode ──
         if mode == "direct" and tech_val:
             chosen = tech_val
+            print(f"\n--- Direct mode: skipping Google Maps, opening Smart Assign for '{chosen}' ---")
+            maps_handle = open_new_tab(driver, None)
+            if not maps_handle:
+                print("✗ Could not open new tab for Smart Assign")
+                sys.exit(1)
         else:
+            maps_handle = open_maps_and_search(driver, zip_val)
             chosen = inject_picker_and_wait(driver, maps_handle)
 
         # ── 5. Return user to clipboard ──
@@ -540,14 +562,32 @@ def main():
         except Exception:
             pass
 
-        # ⚡ Use JS navigation (non-blocking) instead of driver.get() (blocking)
         try:
-            driver.execute_script(
-                f"window.location.replace('{SMART_ASSIGN_URL}');"
-            )
-        except Exception:
-            # Fallback to blocking get
             driver.get(SMART_ASSIGN_URL)
+        except Exception:
+            # Some page transitions can outlive the page-load timeout.
+            try:
+                driver.execute_script(
+                    f"window.location.replace('{SMART_ASSIGN_URL}');"
+                )
+            except Exception as navigation_error:
+                raise RuntimeError(
+                    f"Could not navigate to Smart Assign: {navigation_error}"
+                )
+
+        try:
+            WebDriverWait(
+                driver,
+                WAIT_TIMEOUT,
+                poll_frequency=FAST_POLL,
+                ignored_exceptions=WAIT_IGNORED_EXCEPTIONS,
+            ).until(
+                lambda d: "smart-assign" in (d.current_url or "").lower()
+            )
+        except TimeoutException:
+            raise RuntimeError(
+                f"Smart Assign did not load. Current URL: {driver.current_url}"
+            )
 
         # ── 7. Fill date ──
         fill_smart_assign_date(driver, date_val)
