@@ -1,208 +1,284 @@
+"""Local launcher. The root launch.py shortcut runs this file via runpy."""
+
+import json
+import os
 import subprocess
 import sys
-import os
-import json
-from http.server import HTTPServer, BaseHTTPRequestHandler
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit, parse_qs
 
-if hasattr(sys.stdout, "reconfigure"):
-    try:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    except Exception:
-        pass
+BASE = Path(__file__).resolve().parent
+sys.path.insert(0, str(BASE))
+from job_store import Store, Problem, now
+from runtime import browser_lock, diagnostic
+from urllib.request import urlopen
 
-PORT = 5000
-HOST = "127.0.0.1"
+HOST, PORT = "127.0.0.1", 5000
+LOCAL = f"http://{HOST}:{PORT}"
+ORIGINS = {LOCAL, "https://automationclipboard.netlify.app"}
+ROUTES = {
+    "/run": "run",
+    "/run-housecall": "housecall",
+    "/run-reschedule": "reschedule",
+    "/run-cancel": "cancel",
+    "/open-smart-assign": "availability",
+}
+ASSETS = {"index.html", "maps.jpg", "mylogo.jpg", "housecall.jpg", "montserrat.black.ttf"}
 
-SCRIPT_DIR             = os.path.dirname(os.path.abspath(__file__))
-SCRIPT_PATH            = os.path.join(SCRIPT_DIR, "script.py")
-HOUSECALL_SCRIPT_PATH  = os.path.join(SCRIPT_DIR, "housecallscript.py")
-RESCHEDULE_SCRIPT_PATH = os.path.join(SCRIPT_DIR, "reschedule.py")
-CANCEL_SCRIPT_PATH     = os.path.join(SCRIPT_DIR, "cancel.py")
-SMART_SCRIPT_PATH      = os.path.join(SCRIPT_DIR, "smart_assign.py")
-AVAILABILITY_PATH      = os.path.join(SCRIPT_DIR, "availability_api.py")
-FREE_WINDOWS_FILE      = os.path.join(SCRIPT_DIR, "free_windows.json")
 
-current_process            = None
-housecall_current_process  = None
-reschedule_current_process = None
-cancel_current_process     = None
-smart_current_process      = None
-avail_current_process      = None
+def desktop_page(page):
+    """Supply optional browser integrations only to the local desktop page."""
+    config = BASE.parent / ".env.local"
+    keys = ("GEMINI_API_KEY", "GROQ_API_KEY", "GOOGLE_PLACES_API_KEY")
+    settings = {}
+    if config.is_file():
+        for line in config.read_text(encoding="utf8").splitlines():
+            name, _, value = line.partition("=")
+            if name in keys:
+                settings[name] = value.strip()
+    values = {name: os.getenv(name, settings.get(name, "")) for name in keys}
+    payload = json.dumps(values).replace("<", "\\u003c").encode()
+    return page.replace(b"const localKeys = {};", b"const localKeys = " + payload + b";", 1)
+
+
+def public(j):
+    return {
+        k: v
+        for k, v in j.items()
+        if k not in ("destination", "message", "handle", "revisions", "customer_tab", "generation")
+    }
 
 
 class LauncherHandler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
 
-    def _cors(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
-
-    def _json(self, code, data):
-        self.send_response(code)
-        self._cors()
-        self.send_header("Content-Type", "application/json")
+    def reply(self, status, obj, mime="application/json"):
+        data = obj if isinstance(obj, bytes) else json.dumps(obj).encode()
+        self.send_response(status)
+        origin = self.headers.get("Origin")
+        if origin in ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Clipboard")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Vary", "Origin")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(data)))
         self.end_headers()
-        self.wfile.write(json.dumps(data).encode("utf-8"))
+        self.wfile.write(data)
 
-    def _read_body(self):
-        """Read + parse JSON body. Returns {} on any error."""
-        try:
-            n = int(self.headers.get("Content-Length", 0))
-            if n <= 0:
-                return {}
-            raw = self.rfile.read(n).decode("utf-8")
-            return json.loads(raw) if raw.strip() else {}
-        except Exception as e:
-            print(f"[_read_body] error: {e}")
-            return {}
+    def dispatch(self):
+        self.connection.settimeout(6)
+        url = urlsplit(self.path)
+        path = url.path
+        origin = self.headers.get("Origin")
+        if self.headers.get("Host") != f"{HOST}:{PORT}" or origin and origin not in ORIGINS:
+            return self.reply(403, {})
+        if self.command == "OPTIONS":
+            return self.reply(204, b"")
+        if self.command == "GET" and path in {"/" + a for a in ASSETS}:
+            import mimetypes
 
-    def do_OPTIONS(self):
-        self.send_response(204)
-        self._cors()
-        self.end_headers()
-
-    # ─────────── GET ───────────
-    def do_GET(self):
-        if self.path == "/get-free-windows":
-            if not os.path.exists(FREE_WINDOWS_FILE):
-                self._json(200, {"status": "pending"})
-                return
-            try:
-                with open(FREE_WINDOWS_FILE, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                self._json(200, data)
-            except Exception as e:
-                self._json(500, {"status": "error", "message": str(e)})
-            return
-
-        self._json(200, {"status": "ok", "message": "Launcher running"})
-
-    # ─────────── POST ───────────
-    def _running(self, proc):
-        return proc is not None and proc.poll() is None
-
-    def _spawn(self, script_path, env_extra=None):
-        if not os.path.exists(script_path):
-            return None, {
-                "status": "error",
-                "message": f"File not found: {os.path.basename(script_path)}"
-            }
-        env = os.environ.copy()
-        if env_extra:
-            env.update({k: str(v) for k, v in env_extra.items()})
-        try:
-            print("\n" + "=" * 60)
-            print(f"LAUNCHING: {os.path.basename(script_path)}")
-            if env_extra:
-                print(f"  ENV: {env_extra}")
-            print("=" * 60)
-            proc = subprocess.Popen(
-                [sys.executable, "-u", script_path],
-                cwd=SCRIPT_DIR,
-                env=env
+            data = (BASE.parent / "automationsystem" / path[1:]).read_bytes()
+            if path == "/index.html" and origin in (None, LOCAL):
+                data = desktop_page(data)
+            return self.reply(
+                200,
+                data,
+                mimetypes.guess_type(path)[0] or "application/octet-stream",
             )
-            print(f"PID: {proc.pid}")
-            return proc, {"status": "started", "pid": proc.pid}
-        except Exception as e:
-            print(f"ERROR: {e}")
-            return None, {"status": "error", "message": str(e)}
+        if self.command == "GET" and path == "/":
+            return self.reply(200, dict(launcher="Clipboard2", status="ok", **self.server.health))
+        if self.headers.get("X-Clipboard") != "2":
+            return self.reply(403, {})
+        store = self.server.store
+        if self.command == "GET":
+            if path == "/jobs":
+                since = int(parse_qs(url.query).get("since", ["0"])[0])
+                stamp = now()
+                return self.reply(200, dict(cursor=stamp, jobs=[public(j) for j in store.recent(since)]))
+            if path.startswith("/jobs/"):
+                return self.reply(200, public(store.get(path.split("/")[-1])))
+        elif origin in ORIGINS and self.headers.get_content_type() == "application/json":
+            n = int(self.headers.get("Content-Length", 0))
+            if not 0 < n <= 65536:
+                return self.reply(400, {})
+            body = json.loads(self.rfile.read(n))
+            if not isinstance(body, dict):
+                return self.reply(400, {})
+            if path in ROUTES:
+                return self.reply(202, public(store.accept(body, ROUTES[path])))
+            if path == "/control":
+                jid, action = body.get("id", ""), body.get("action", "")
+                if not isinstance(jid, str) or not isinstance(action, str):
+                    return self.reply(400, {})
+                if action == "view":
+                    from browser_manager import view
 
-    def _launch_tracked(self, proc_var_name, script_path, env_extra=None):
-        """Ensure at most one tracked subprocess for the given route runs at a time."""
-        if self._running(globals().get(proc_var_name)):
-            self._json(200, {"status": "already_running"})
+                    view(store.get(jid))
+                    return self.reply(200, {"status": "ok"})
+                return self.reply(200, public(store.control(jid, action, body.get("patch"))))
+        return self.reply(404, {})
+
+    def handle_request(self):
+        try:
+            self.dispatch()
+        except Problem as exc:
+            self.reply(422 if exc.info["category"] == "INPUT" else 409, exc.info)
+        except (ValueError, TypeError, OverflowError):
+            self.reply(400, {"message": "Invalid request."})
+        except (BrokenPipeError, ConnectionResetError):
             return
-        globals()[proc_var_name] = None
-        proc, payload = self._spawn(script_path, env_extra)
-        globals()[proc_var_name] = proc
-        self._json(200 if proc else 500, payload)
+        except OSError:
+            self.reply(503, {"message": "Local browser or launcher unavailable."})
+        except Exception as exc:
+            diagnostic({"op": "http"}, exc=exc)
+            self.reply(500, {"message": "Launcher error. Check progress before continuing."})
 
-    def do_POST(self):
-        # -------- /run --------
-        if self.path == "/run":
-            self._launch_tracked("current_process", SCRIPT_PATH)
+    do_OPTIONS = do_GET = do_POST = handle_request
+
+
+def probe(url, key):
+    try:
+        with urlopen(url, timeout=0.7) as response:
+            return json.load(response).get(key)
+    except (ValueError, OSError, AttributeError):
+        return None
+
+
+def health_loop(server, done):
+    while not done.is_set():
+        try:
+            server.health.update(
+                browser=bool(probe("http://127.0.0.1:9222/json/version", "Browser")),
+                busy=bool(server.store.active()),
+                worker=server.coordinator.is_alive(),
+            )
+        except Exception as exc:
+            diagnostic({"op": "health"}, exc=exc)
+        done.wait(3)
+
+
+def supervise_job(store, j, done):
+    with browser_lock(store.path.parent) as available:
+        if not available:
+            return  # A surviving worker owns Chrome.
+        latest = store.get(j["id"])
+        if latest["generation"] != j["generation"]:
             return
-
-        # -------- /run-housecall --------
-        if self.path == "/run-housecall":
-            self._launch_tracked("housecall_current_process", HOUSECALL_SCRIPT_PATH)
+        if latest["state"] != "QUEUED":
+            store.interrupted(j["id"], generation=j["generation"])
             return
-
-        # -------- /run-reschedule --------
-        if self.path == "/run-reschedule":
-            body = self._read_body()
-            env_extra = {
-                "RESCHEDULE_ORD":   body.get("ord", ""),
-                "RESCHEDULE_DATE":  body.get("date", ""),
-                "RESCHEDULE_START": body.get("start_time", ""),
-                "RESCHEDULE_END":   body.get("end_time", ""),
-            }
-            self._launch_tracked("reschedule_current_process", RESCHEDULE_SCRIPT_PATH, env_extra)
-            return
-
-        # -------- /run-cancel --------
-        if self.path == "/run-cancel":
-            body = self._read_body()
-            env_extra = {
-                "CANCEL_ORD":    body.get("ord", ""),
-                "CANCEL_REASON": body.get("reason", ""),
-            }
-            self._launch_tracked("cancel_current_process", CANCEL_SCRIPT_PATH, env_extra)
-            return
-
-        # -------- /run-smart-assign --------
-        if self.path == "/run-smart-assign":
-            self._launch_tracked("smart_current_process", SMART_SCRIPT_PATH)
-            return
-
-        # -------- /open-smart-assign --------
-        if self.path == "/open-smart-assign":
-            body = self._read_body()
-            env_extra = {
-                "SMART_ZIP":      body.get("zip_code", ""),
-                "SMART_DATE":     body.get("date", ""),
-                "SMART_MODE":     body.get("mode", "maps"),
-                "SMART_TECH":     body.get("tech", ""),
-                "SMART_IS_TODAY": "true" if body.get("is_today") else "false",
-            }
-            self._launch_tracked("avail_current_process", AVAILABILITY_PATH, env_extra)
-            return
-
-        # -------- /clear-free-windows --------
-        if self.path == "/clear-free-windows":
-            try:
-                if os.path.exists(FREE_WINDOWS_FILE):
-                    os.remove(FREE_WINDOWS_FILE)
-                    print(f"✓ Cleared {FREE_WINDOWS_FILE}")
-            except Exception as e:
-                print(f"⚠ Could not clear: {e}")
-            self._json(200, {"status": "cleared"})
-            return
-
-        self._json(404, {"status": "error", "message": "Not found"})
+    seconds = 165 if j["op"] == "availability" else 420
+    code = "WORKER_INTERRUPTED"
+    child = None
+    try:
+        child = subprocess.Popen(
+            [sys.executable, "-B", str(BASE / "worker.py"), j["id"], j["generation"], str(seconds)],
+            cwd=BASE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        deadline = time.monotonic() + seconds + 3
+        while child.poll() is None:
+            if done.wait(0.25) or time.monotonic() > deadline:
+                code = "SHUTDOWN" if done.is_set() else "DEADLINE"
+                break
+        if child.returncode == 124:
+            code = "DEADLINE"
+    finally:
+        if child and child.poll() is None:
+            child.terminate()
+            child.wait(timeout=5)
+        store.interrupted(j["id"], code, j["generation"])
+        diagnostic(store.get(j["id"]))
 
 
-def main():
-    HTTPServer.allow_reuse_address = True
-    server = HTTPServer((HOST, PORT), LauncherHandler)
-    print("=" * 60)
-    print("Selenium Launcher")
-    print("=" * 60)
-    print(f"Listening:  http://{HOST}:{PORT}")
-    print(f"  POST  /run")
-    print(f"  POST  /run-housecall")
-    print(f"  POST  /run-reschedule")
-    print(f"  POST  /run-cancel")
-    print(f"  POST  /run-smart-assign")
-    print(f"  POST  /open-smart-assign")
-    print(f"  POST  /clear-free-windows")
-    print(f"  GET   /get-free-windows")
-    print("=" * 60)
+def coordinate(server, done):
+    while not done.wait(0.2):
+        try:
+            j = server.store.active()
+            if j:
+                supervise_job(server.store, j, done)
+        except Exception as exc:
+            diagnostic({"op": "coordinator"}, exc=exc)
+            done.wait(1)
+
+
+class LocalServer(ThreadingHTTPServer):
+    allow_reuse_address = False
+
+    def server_bind(self):
+        import socket
+
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def serve():
+    if probe(LOCAL + "/", "launcher") == "Clipboard2":
+        print("Clipboard already running.", LOCAL + "/index.html", flush=True)
+        return
+    try:
+        server = LocalServer((HOST, PORT), LauncherHandler)
+    except OSError:
+        print(
+            (
+                "Clipboard already running."
+                if probe(LOCAL + "/", "launcher") == "Clipboard2"
+                else "Port 5000 unavailable. Check the existing listener."
+            ),
+            flush=True,
+        )
+        return
+    server.store = Store()
+    server.health = {}
+    done = threading.Event()
+    with browser_lock() as available:
+        old = server.store.active()
+        if available and old:
+            server.store.interrupted(old["id"], "RESTART")
+    server.coordinator = threading.Thread(target=coordinate, args=(server, done), daemon=True)
+    server.coordinator.start()
+    threading.Thread(target=health_loop, args=(server, done), daemon=True).start()
+    print("Automation Clipboard V2", LOCAL + "/index.html", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\nShutting down...")
+        pass
+    finally:
+        done.set()
+        server.coordinator.join(7)
         server.server_close()
+
+
+def main():
+    if "--serve" in sys.argv:
+        serve()
+        return
+    for attempt in range(3):
+        child = None
+        try:
+            child = subprocess.Popen([sys.executable, "-B", str(BASE / "launch.py"), "--serve"])
+            if child.wait() in (0, 130, -1073741510, 3221225786):
+                return
+            print("Launcher stopped unexpectedly.", flush=True)
+            if attempt < 2:
+                time.sleep(2**attempt)
+        except KeyboardInterrupt:
+            if child and child.poll() is None:
+                try:
+                    child.wait(timeout=8)
+                except subprocess.TimeoutExpired:
+                    child.terminate()
+            return
+    print("Restart limit reached. Check local diagnostics.")
 
 
 if __name__ == "__main__":

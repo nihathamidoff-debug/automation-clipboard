@@ -915,6 +915,54 @@
             opacity: 0.5;
             cursor: not-allowed;
         }
+    [aria-invalid="true"] { outline:2px solid #e5484d!important; }
+        header {gap:1rem}
+        #liveStrip {position:relative;display:flex;align-items:center;flex:1;min-width:0;max-width:740px;background:#0f172a;border:1px solid #2b405f;border-radius:12px;padding:.3rem .5rem;font-size:.79rem}
+        #monitor {min-width:0;flex:1}
+        #monitor summary,.dispatch-report summary {cursor:pointer;color:#bfdbfe}
+        #monitor>summary {display:flex;align-items:center;gap:.55rem;padding:.45rem;list-style:none}
+        #monitor>summary::before {content:'';width:8px;height:8px;border-radius:50%;background:#64748b;flex:none}
+        #monitor[data-tone="busy"]>summary::before {background:#60a5fa;box-shadow:0 0 8px #2563eb}
+        #monitor[data-tone="done"]>summary::before {background:#34d399}
+        #monitor[data-tone="warn"]>summary::before {background:#fbbf24}
+        #monitorTitle {color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+        #compactClock {color:#94a3b8;font-variant-numeric:tabular-nums}
+        #quickAction button {border:0;border-radius:8px;font-size:.74rem;padding:.42rem .75rem;color:#bfdbfe;background:#1e3a66}
+        #quickAction .stop {background:#421f32;color:#fda4af}
+        #livePanel {position:absolute;z-index:45;top:calc(100% + 6px);left:0;right:0;padding:.85rem;background:#111827;border:1px solid #334155;border-radius:12px;max-height:65vh;overflow:auto;box-shadow:0 14px 36px #0007}
+        @media(max-width:850px){#liveStrip{order:3;flex-basis:100%;max-width:none} header{gap:.6rem}}
+        .dispatch-stage { border-top:1px solid #273449; padding:.48rem 0; min-width:0 }
+        .dispatch-stage div, .dispatch-report { color:#aebed6; overflow-wrap:anywhere; margin-top:.45rem; font-size:.75rem }
+        #stageList { display:grid; grid-template-columns:repeat(auto-fit,minmax(235px,1fr)); column-gap:1rem; margin:.65rem 0 }
+        .dispatch-actions { display:flex; gap:.35rem; flex-wrap:wrap; align-items:center; margin:.5rem 0 }
+        .dispatch-actions button { font-size:.75rem; padding:.4rem .6rem; background:#1e335b; color:#dbeafe; border:1px solid #334b72; border-radius:7px }
+        .dispatch-actions button:hover { background:var(--accent) }
+        .dispatch-actions select { width:auto; max-width:100%; font-size:.78rem; padding:.4rem }
+        .dispatch-error { color:#fca5a5; white-space:pre-wrap; overflow-wrap:anywhere }
+        .dispatch-ok { color:#6ee7b7 }
+        dialog.dispatch { color:#e2e8f0; background:#111827; padding:1rem; border:1px solid #334155; border-radius:14px; width:min(94vw,460px) }
+        dialog.dispatch::backdrop { background:#000a }
+        dialog.dispatch label { display:block; margin-top:.6rem }
+        dialog.dispatch input, dialog.dispatch select { margin:.3rem 0 }
+        .order-split {display:inline-flex;position:relative}
+        .order-split > button:first-child {border-radius:7px 0 0 7px}
+        .order-split > button:nth-child(2) {border-radius:0 7px 7px 0;border-left:0;padding-inline:.48rem}
+        .order-split span:not([hidden]) {position:absolute;top:100%;left:0;z-index:3;display:grid;padding:.22rem;background:#111827;border:1px solid #334155;border-radius:8px;box-shadow:0 6px 18px #0006}
+        .order-split span button {text-align:left;background:transparent;border:0}
+        .order-split span button:last-child {color:#fda4af}
+        #orderDialog {width:min(92vw,310px);padding:.85rem;font-size:.8rem}
+        #orderDialog [hidden] {display:none}
+        #orderDialog #orderTitle {display:block;padding-right:1.5rem;overflow-wrap:anywhere}
+        #closeOrderDialog {position:absolute;right:.6rem;top:.55rem}
+        #scheduleFields {display:grid;grid-template-columns:1fr 1fr;gap:.45rem}
+        #scheduleFields label:first-child {grid-column:1/-1}
+        #orderDialog input,#orderDialog select {padding:.42rem;font-size:.8rem}
+        #orderDialog .dispatch-actions {margin:.5rem 0 0}
+        #confirmOrderAction {width:100%;background:#1d4ed8;color:white}
+        #orderDialog.cancel #confirmOrderAction {background:#b91c1c}
+        #historyModal .modal { max-width:560px }
+        #manualOrder { margin-left:auto; margin-right:.65rem; padding:.3rem .55rem; font-size:.74rem }
+        .history-action-status { padding:0; background:none; color:#93c5fd; font:inherit; border:none; cursor:pointer }
     </style>
 </head>
 <body>
@@ -924,6 +972,14 @@
             <h1>hey natee 🎸</h1>
             <p>let's make some appointments :3</p>
         </div>
+            <div id="liveStrip"><details id="monitor">
+                <summary><span id="monitorTitle" aria-live="polite">Connecting…</span><span id="compactClock"></span></summary><div id="livePanel">
+                <div class="dispatch-actions"><select id="jobPicker" aria-label="Recent operations"></select><span id="jobClock"></span></div>
+                <div id="jobIssue" class="dispatch-error"></div>
+                <div id="stageList"></div>
+                <div class="dispatch-actions" id="jobActions"></div>
+                <div id="jobReport"></div>
+            </div></details><span id="quickAction"></span></div>
         <div class="header-links">
     <span id="launcherStatus" class="launcher-status" title="Launcher status (127.0.0.1:5000)">Ready</span>
     <a href="https://www.google.com/maps" target="_blank" rel="noopener" title="Google Maps">
@@ -1114,7 +1170,6 @@
                             <option value="">None selected</option>
                             <option value="Edem">Edem</option>
                             <option value="Emin">Emin</option>
-                            <option value="Fateh">Tony</option>
                             <option value="Fuad">Frank</option>
                             <option value="Gudrat">Gudrat</option>
                             <option value="Sharif">Sharif</option>
@@ -1141,7 +1196,6 @@
                                 <option value="" selected>Maps (Tech)</option>
                                 <option value="Edem Sary">Edem</option>
                                 <option value="Emin Mammad">Emin</option>
-                                <option value="Tony Ali">Tony</option>
                                 <option value="George Muradi">Gudrat</option>
                                 <option value="Sharif Aa">Sharif</option>
                             </select>
@@ -1166,35 +1220,7 @@
 
             <!-- ===== BOX 3: BOTTOM ACTIONS ===== -->
             <div class="section-box" style="padding: 0.8rem;">
-                <div class="reschedule-inline-box" id="rescheduleBox">
-                            <div class="reschedule-ord-group">
-                                <span class="reschedule-ord-prefix">ORD-</span>
-                                <input type="text" id="rescheduleOrdInput" placeholder="1938" inputmode="numeric" autocomplete="off">
-                            </div>
-                            <select id="rescheduleDateSelect">
-                                <option value="Today" selected>Today</option>
-                                <option value="Tomorrow">Tomorrow</option>
-                                <option value="Monday">Monday</option>
-                                <option value="Tuesday">Tuesday</option>
-                                <option value="Wednesday">Wednesday</option>
-                                <option value="Thursday">Thursday</option>
-                                <option value="Friday">Friday</option>
-                                <option value="Saturday">Saturday</option>
-                                <option value="Sunday">Sunday</option>
-                            </select>
-                            <select id="rescheduleStartTime"></select>
-                            <select id="rescheduleEndTime"></select>
-                            <button type="button" id="rescheduleFetchBtn" class="fetch-mini-btn">Fetch</button>
-                            <span class="reschedule-divider" aria-hidden="true"></span>
-                            <div class="reschedule-ord-group">
-                                <span class="reschedule-ord-prefix">ORD-</span>
-                                <input type="text" id="cancelOrdInput" placeholder="1938" inputmode="numeric" autocomplete="off">
-                            </div>
-                            <input type="text" id="cancelReasonInput" placeholder="Reason (optional)" autocomplete="off">
-                            <button type="button" id="cancelOrderBtn" class="cancel-inline-btn">Cancel</button>
-                        </div>
                         <div class="button-row">
-                    <button class="secondary" id="rescheduleToggleBtn" title="Open Reschedule Box">Reschedule</button>
                     <button class="primary" id="copyAllBtn" title="Shortcut: Ctrl+Shift+C">Copy all</button>
                     <button class="quick-save-btn" id="quickSaveBtn" title="Shortcut: Ctrl+S">Save</button>
                     <button class="secondary" id="historyBtn">History</button>
@@ -1212,19 +1238,43 @@
                 </div>
             </div>
 
+
         </section>
     </main>
 </div>
+
+<dialog class="dispatch" id="orderDialog">
+    <form id="orderForm">
+        <strong id="orderTitle"></strong><button class="modal-close" aria-label="Close" id="closeOrderDialog" type="button">×</button>
+        <label>Action<select id="orderAction"><option value="reschedule">Reschedule</option><option value="cancel">Cancel</option></select></label>
+        <label>Order number<input id="orderInput" autocomplete="off" required placeholder="ORD-4821"></label>
+        <div id="scheduleFields">
+            <label>Day / Date<select id="orderDay" required></select></label>
+            <label>Start<select id="rescheduleStartTime"></select></label>
+            <label>End<select id="rescheduleEndTime"></select></label>
+        </div>
+        <label id="reasonField">Cancellation reason (optional)<input id="cancelReasonInput" autocomplete="off"></label>
+        <div class="dispatch-error" id="orderError"></div>
+        <div class="dispatch-actions"><button id="confirmOrderAction" type="submit">Confirm</button></div>
+    </form>
+</dialog>
+<dialog class="dispatch" id="correction"><form id="correctionForm">
+    <strong>Edit and continue</strong><p id="correctionTitle"></p>
+    <select id="correctionKey" aria-label="Appointment field"></select>
+    <div id="correctionValue"></div><p class="dispatch-error" id="correctionError"></p>
+    <div class="dispatch-actions"><button type="submit">Save revision &amp; resume</button><button type="button" id="dismissCorrection">Back</button></div>
+</form></dialog>
 
 <!-- History Modal -->
 <div class="modal-overlay" id="historyModal">
     <div class="modal">
         <div class="modal-header">
-            <h2>saved notes</h2>
+            <h2>History</h2>
+            <button type="button" class="ghost" id="manualOrder" title="Reschedule or cancel by order number">ORD…</button>
             <button class="modal-close" id="modalCloseBtn">✕</button>
         </div>
         <div class="modal-body">
-            <input type="text" id="historySearch" placeholder="Search by name..." style="margin-bottom:0.8rem; width:100%;" />
+            <input type="text" id="historySearch" placeholder="Search name, phone, ORD, address, status…" style="margin-bottom:0.8rem; width:100%;" />
             <div id="historyList" class="history-list"><div class="empty-history">Loading notes…</div></div>
         </div>
         <div class="modal-footer">
@@ -1324,7 +1374,11 @@
     function getHistoryFromStorage() {
         try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch (e) { return []; }
     }
-    function saveHistoryToStorage(arr) { localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); }
+    function saveHistoryToStorage(arr) {
+        const prior=localStorage.getItem(STORAGE_KEY);
+        if(prior && !Array.isArray(JSON.parse(prior))) throw Error('Check saved History data');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+    }
 
     function getJobNotesFromStorage() {
         try { return JSON.parse(localStorage.getItem(JOB_NOTES_KEY)) || []; } catch (e) { return []; }
@@ -1336,9 +1390,8 @@
     }
     function saveInProgressToStorage(arr) { localStorage.setItem(IN_PROGRESS_KEY, JSON.stringify(arr)); }
 
-    const GEMINI_API_KEY = 'AIzaSyC0_woL47ix2pQECrfktVkBx31pmtTkJoQ';
-    const GROQ_API_KEY = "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";
-
+    const localKeys = {};
+    const webOnly = location.protocol === 'https:' && location.origin !== 'https://automationclipboard.netlify.app';
     const ui = {
         techSelect: document.getElementById('techSelect'),
         firstName: document.getElementById('firstName'),
@@ -1372,7 +1425,6 @@
 
     const techToSeleniumMap = {
         'Fuad':   'Frank',
-        'Fateh':  'Tony',
         'Gudrat': 'Gudrat',
         'Emin':   'Emin',
         'Sharif': 'Sharif',
@@ -1479,7 +1531,7 @@
 
     // TIME DROPDOWNS
     const times = [];
-    for (let h = 8; h <= 20; h++) {
+    for (let h = 8; h <= 21; h++) {
         const hour = h > 12 ? h - 12 : h;
         const ampm = h >= 12 ? 'PM' : 'AM';
         times.push(`${hour}:00 ${ampm}`);
@@ -1593,38 +1645,20 @@
         return [m, day, y].join('/');
     }
 
-    function getTargetWeekDay(targetDayIndex) {
-        const today = new Date();
-        const currentDayIndex = today.getDay();
-        let curWeek = currentDayIndex === 0 ? 7 : currentDayIndex;
-        let tgtWeek = targetDayIndex === 0 ? 7 : targetDayIndex;
-        let diff = tgtWeek - curWeek;
-        let targetDate = new Date(today);
-        targetDate.setDate(today.getDate() + diff);
-        const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-        if (targetDate < todayStart) targetDate.setDate(targetDate.getDate() + 7);
-        return formatDateMDY(targetDate);
+    function businessToday() {
+        const date = new Intl.DateTimeFormat('en-US', {timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+        const [m,d,y] = date.split('/').map(Number);
+        return new Date(y,m-1,d);
     }
 
     function updateSelectedDateDisplay() {
         const opt = ui.daySelect.options[ui.daySelect.selectedIndex];
-        ui.selectedDayDate.textContent = opt.getAttribute('data-date') || '';
+        ui.selectedDayDate.textContent = opt?.getAttribute('data-date') || '';
     }
 
     function initializeDropdownDates() {
         const sel = ui.daySelect;
-        const today = new Date();
-        const tomorrow = new Date();
-        tomorrow.setDate(today.getDate() + 1);
-        const todayStr = formatDateMDY(today);
-        const tomorrowStr = formatDateMDY(tomorrow);
-        sel.querySelector('option[value="Today"]')?.setAttribute('data-date', todayStr);
-        sel.querySelector('option[value="Tomorrow"]')?.setAttribute('data-date', tomorrowStr);
-        const map = { Monday:1, Tuesday:2, Wednesday:3, Thursday:4, Friday:5, Saturday:6, Sunday:0 };
-        for (const [name, idx] of Object.entries(map)) {
-            const opt = sel.querySelector(`option[value="${name}"]`);
-            if (opt) opt.setAttribute('data-date', getTargetWeekDay(idx));
-        }
+        for (const opt of sel.options) if(!opt.value.includes("/")) opt.dataset.date = calculateDateFromLabel(opt.value);
         updateSelectedDateDisplay();
     }
     ui.daySelect.addEventListener('change', updateSelectedDateDisplay);
@@ -1645,9 +1679,19 @@
         return lines.join('\n');
     }
 
+    const uid = () => crypto.randomUUID();
+    let formId = uid(), submitting = false;
+    const applianceMap = {'wall oven':'Wall Oven',refrigerator:'Refrigerator',fridge:'Refrigerator',
+        dishwasher:'Dishwasher',dryer:'Dryer',washer:'Washer','washing machine':'Washer',microwave:'Microwave',oven:'Oven',
+        stove:'Electric Stove/Range',range:'Electric Stove/Range'};
+    function applianceOf(text) {
+        const match = Object.keys(applianceMap).find(k => new RegExp('\\b'+k+'\\b','i').test(text));
+        return applianceMap[match] || '';
+    }
     function getEntryPayload() {
         const opt = ui.daySelect.options[ui.daySelect.selectedIndex];
-        const dayDisplay = opt.getAttribute('data-date') || ui.daySelect.value;
+        const dayDisplay = opt?.dataset.date || '';
+        const problem = ui.deviceProblem.value.trim();
         return {
             fullName: `${ui.firstName.value.trim()} ${ui.lastName.value.trim()}`.trim(),
             deviceProblem: ui.deviceProblem.value.trim(),
@@ -1659,7 +1703,11 @@
             startTime: ui.startTime.value,
             endTime: ui.endTime.value,
             sc: ui.sc.value,
-            serviceType: 'Residentails Services',
+            serviceType: 'Residential',
+            appointment_id:formId, firstName:ui.firstName.value.trim(), lastName:ui.lastName.value.trim(),
+            zip:addressZip(ui.address.value) || availZipInput.value.trim(),
+            appliance:applianceOf(problem), brand:problem.match(/\b(sub[ -]?zero|ge monogram|dacor|hotpoint|frigidaire|whirlpool|kitchenaid|samsung|electrolux|thermador|maytag|viking|bosch|kenmore|miele|amana|wolf|ge|lg)\b/i)?.[0] || '',
+            notes:problem, internalNotes:ui.note.value.trim(),
             tech: ui.techSelect.value,
             note: ui.note.value.trim(),
             summary: buildText()
@@ -1672,53 +1720,156 @@
 
     let currentHistory = [];
 
-    function applyHistoryFilter() {
-        const searchTerm = historySearch.value.trim().toLowerCase();
-        const sorted = currentHistory.slice().reverse();
-        const filtered = searchTerm
-            ? sorted.filter(item => item.fullName.toLowerCase().includes(searchTerm))
-            : sorted;
-        renderHistoryList(filtered);
+    const appointmentId = x=>String(x.appointment_id||x.id||'');
+    // Freeze the existing row/job pairs only once. Keep CRM and Slack evidence untouched.
+    function initialHistory() {
+        const key='clipboardCompletedBaselineV2';
+        try {
+            const saved=localStorage.getItem(key);
+            if(saved!==null) return new Map(JSON.parse(saved));
+            const rows=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');
+            const pairs=rows.map(row=>[appointmentId(row),row.job_id||'']).filter(([id])=>id);
+            localStorage.setItem(key,JSON.stringify(pairs));
+            return new Map(pairs);
+        } catch { return new Map(); }
     }
-
-    function renderHistoryList(history) {
-        if (!history.length) {
-            ui.historyList.innerHTML = '<div class="empty-history">No saved notes yet.</div>';
-            return;
+    const completedBaseline=initialHistory();
+    const historyStatus=row=>completedBaseline.get(appointmentId(row))===(row.job_id||'')
+        ? 'Completed' : row.status||'Saved';
+    const removedKey='clipboardHiddenJobs';
+    const hiddenIds=()=>new Set(JSON.parse(localStorage.getItem(removedKey)||'[]'));
+    function hideEntries(items) {
+        const ids=hiddenIds();
+        items.forEach(x=>{if(x.job_id) ids.add(appointmentId(x))});
+        localStorage.setItem(removedKey,JSON.stringify([...ids]));
+    }
+    function historyUpdate(arr,j,hidden) {
+        if(j.op==='availability') return false;
+        const aid=j.p.appointment_id;
+        if(hidden.has(aid)) return false;
+        const idx=arr.findIndex(x=>appointmentId(x)===aid);
+        const old=arr[idx]||{};
+        if(['reschedule','cancel'].includes(j.op)) {
+            const row=arr.find(x=>verifiedOrd(x)===j.p.ord);
+            if(!row || row.actionUpdated>=j.updated) return false;
+            Object.assign(row,{actionJob:j.id,actionUpdated:j.updated,actionStatus:j.op+' · '+jobStatus(j)});
+            if(j.state==='COMPLETED' && j.checks[j.op]) {
+                if(j.op==='cancel') row.cancelled=true;
+                else {
+                    const {day,startTime,endTime}=j.p;
+                    Object.assign(row,{day,startTime,endTime,rescheduled:true});
+                    row.summary=(row.summary||'').replace(/^Time:.*$/m,'Time: '+day+', '+startTime+' to '+endTime);
+                }
+            }
+            return true;
         }
-        ui.historyList.innerHTML = history.map(item => `
-            <div class="history-item" data-id="${item.id}">
-                <button class="history-delete-btn" data-delete-id="${item.id}">×</button>
-                <strong>${escapeHtml(item.fullName)}</strong>
-                <small>${escapeHtml(item.timestamp)}</small>
-                <div class="history-summary">${escapeHtml(item.summary)}</div>
-            </div>
-        `).join('');
-
-        document.querySelectorAll('.history-item').forEach(el => {
-            el.addEventListener('click', (e) => {
-                if (e.target.closest('.history-delete-btn')) return;
-                const id = el.dataset.id;
-                const item = history.find(en => String(en.id) === id);
-                if (!item) return;
+        if((old.job_id===j.id && old.updated>=j.updated) || old.created>j.created) return false;
+        const row={...old,...j.p,id:old.id||aid,job_id:j.id,
+            timestamp:old.timestamp||new Date(j.created).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'}),
+            status:jobStatus(j),slack:j.slack,created:j.created,updated:j.updated,finished:j.finished,
+            lastError:j.last_error?.message,report:report(j),ord:j.ord,verified:!!j.ord && j.checks.crm?.value===j.ord};
+        if(old.rescheduled) Object.assign(row,{day:old.day,startTime:old.startTime,endTime:old.endTime,summary:old.summary});
+        if(idx<0) arr.push(row); else arr[idx]=row;
+        return true;
+    }
+    function syncHistory(jobsToSync) {
+        try {
+            const arr=getHistoryFromStorage(),hidden=hiddenIds();
+            let dirty=false;
+            for(const j of jobsToSync) dirty=historyUpdate(arr,j,hidden)||dirty;
+            if(!dirty) return;
+            saveHistoryToStorage(arr);
+            currentHistory=arr;
+            if(historyModal.classList.contains('open')) applyHistoryFilter();
+        } catch(e) { showToast('History storage unavailable. Jobs are saved in the launcher.'); }
+    }
+    function normalizeOrd(raw) {
+        const m=String(raw||'').trim().match(/^(?:ORD-?)?([0-9]{1,16})$/i);
+        return m?'ORD-'+m[1]:'';
+    }
+    const verifiedOrd=item=>item.verified===true?normalizeOrd(item.ord):'';
+    const orderUrlForNumber=ord=>normalizeOrd(ord)?'https://saas.solutionappliancesrepair.com/orders/'+normalizeOrd(ord):'';
+    const orderUrl=item=>orderUrlForNumber(verifiedOrd(item));
+    function historyMatch(item,query) {
+        const phone=String(item.phone||'').replace(/\D/g,'');
+        const q=query.toLowerCase().trim().replace(/ord[- ]?(\d+)/g,'ord$1');
+        if(!q) return true;
+        if(/^[\d().+ -]+$/.test(q) && q.replace(/\D/g,'') && phone.includes(q.replace(/\D/g,''))) return true;
+        const text=[item.fullName,item.firstName,item.lastName,item.address,item.zip,item.ord,
+            item.ord?.replace?.('-',''),item.appliance,item.brand,item.deviceProblem,item.tech,techToSeleniumMap[item.tech],
+            item.day,item.email,item.note,item.internalNotes,item.notes,item.summary,historyStatus(item),
+            item.slack,item.actionStatus,item.cancelled?'cancelled':''].join(' ').toLowerCase();
+        return q.split(/\s+/).every(t=>text.includes(t) || (/^[\d().+ -]+$/.test(t) && !!t.replace(/\D/g,'') && phone.includes(t.replace(/\D/g,''))));
+    }
+    function applyHistoryFilter() {
+        renderHistoryList(currentHistory.slice().reverse().filter(x=>historyMatch(x,historySearch.value)));
+    }
+    function closeOrderMenus() {
+        ui.historyList.querySelectorAll('.order-split span').forEach(m=>m.hidden=true);
+    }
+    document.addEventListener('click',e=>{if(!e.target.closest('.order-split')) closeOrderMenus()});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape') closeOrderMenus()});
+    function orderSplit(item) {
+        const group=document.createElement('div'), menu=document.createElement('span');
+        group.className='order-split'; menu.hidden=true;
+        group.onclick=e=>e.stopPropagation();
+        function choose(label) {
+            menu.hidden=true;
+            let ord=verifiedOrd(item);
+            if(!ord) {
+                const entered=prompt('Enter the ORD for '+(item.fullName||'this appointment'),normalizeOrd(item.ord));
+                if(entered===null) return;
+                ord=normalizeOrd(entered);
+                if(!ord) return showToast('Enter a valid ORD number');
+            }
+            if(label==='View') window.open(orderUrlForNumber(ord),'_blank','noopener,noreferrer');
+            else openOrderAction(item,label.toLowerCase(),ord);
+        }
+        const arrow=button('>',()=>{
+            const opening=menu.hidden;
+            closeOrderMenus();
+            menu.hidden=!opening;
+            if(opening) menu.scrollIntoView({block:'nearest'});
+        });
+        arrow.setAttribute('aria-label','Order actions for '+(verifiedOrd(item)||item.fullName));
+        group.append(button('View',()=>choose('View')),arrow,menu);
+        for(const label of ['Reschedule','Cancel']) menu.append(button(label,()=>choose(label)));
+        return group;
+    }
+    function renderHistoryList(history) {
+        ui.historyList.replaceChildren();
+        if(!history.length) { ui.historyList.textContent='No matching appointments'; return; }
+        const fragment=document.createDocumentFragment();
+        for(const item of history) {
+            const row=document.createElement('div');
+            row.className='history-item'; row.dataset.id=item.id;
+            row.onclick=e=>{
+                if(e.target.closest('button,details,.dispatch-actions')) return;
                 restoreItemToForm(item);
-                closeModal();
-                showToast('Details restored');
+                saveDraftToStorage(); closeModal(); showToast('Details restored');
+            };
+            const del=button('×',()=>{
+                hideEntries([item]);
+                saveHistoryToStorage(getHistoryFromStorage().filter(x=>appointmentId(x)!==appointmentId(item)));
+                loadHistory();
             });
-        });
-
-        document.querySelectorAll('.history-delete-btn').forEach(btn => {
-            btn.addEventListener('click', async (e) => {
-                e.stopPropagation();
-                const id = btn.dataset.deleteId;
-                let arr = getHistoryFromStorage();
-                arr = arr.filter(en => String(en.id) !== id);
-                saveHistoryToStorage(arr);
-                currentHistory = getHistoryFromStorage();
-                applyHistoryFilter();
-                showToast('Note deleted');
-            });
-        });
+            del.className='history-delete-btn';
+            const name=document.createElement('strong'), meta=document.createElement('small'), summary=document.createElement('div');
+            name.textContent=item.fullName||'Unnamed';
+            meta.textContent=[item.timestamp,historyStatus(item),verifiedOrd(item),item.slack?'Slack '+item.slack:''].filter(Boolean).join(' · ');
+            if(item.actionStatus) meta.append(' · '+item.actionStatus);
+            summary.className='history-summary'; summary.textContent=item.summary||'';
+            const tools=document.createElement('div'); tools.className='dispatch-actions';
+            tools.append(orderSplit(item));
+            row.append(del,name,meta,summary,tools);
+            if(item.report) {
+                const details=document.createElement('details'), head=document.createElement('summary');
+                details.className='dispatch-report'; head.textContent='Execution report';
+                details.append(head,document.createTextNode(item.report)); row.append(details);
+            }
+            fragment.append(row);
+        }
+        ui.historyList.append(fragment);
     }
 
     function escapeHtml(text) { return String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
@@ -1728,36 +1879,38 @@
         applyHistoryFilter();
     }
 
-    historySearch.addEventListener('input', () => { applyHistoryFilter(); });
+    let searchTimer;
+    historySearch.addEventListener('input', () => {
+        clearTimeout(searchTimer); searchTimer=setTimeout(applyHistoryFilter,100);
+    });
 
+    function appointmentKey(x) {
+        return [String(x.phone||'').replace(/\D/g,'').replace(/^1(?=\d{10}$)/,''),
+            String(x.address||'').toLowerCase().replace(/\W/g,''),x.day,x.startTime,x.endTime,
+            x.appliance||applianceOf(x.deviceProblem)].join('|');
+    }
     async function saveNote() {
         const payload = getEntryPayload();
         if (!payload.fullName) { showToast('Enter full name first'); return false; }
         if (!payload.address) { showToast('Enter address'); return false; }
 
-        const existing = getHistoryFromStorage();
-        const duplicate = existing.some(item =>
-            item.fullName.toLowerCase() === payload.fullName.toLowerCase() ||
-            (payload.phone && item.phone === payload.phone)
-        );
-        if (duplicate) {
-            showToast('An appointment with this name or phone already exists');
-            return false;
-        }
-
         try {
-            const arr = getHistoryFromStorage();
-            payload.id = Date.now().toString(36) + Math.random().toString(36).substr(2,5);
-            payload.timestamp = new Date().toLocaleString('en-US', { dateStyle:'medium', timeStyle:'short' });
-            arr.push(payload);
-            saveHistoryToStorage(arr);
-            currentHistory = getHistoryFromStorage();
-            applyHistoryFilter();
-            return true;
-        } catch (err) { showToast('Save failed'); return false; }
+            const arr=getHistoryFromStorage();
+            const idx=arr.findIndex(x=>appointmentId(x)===formId);
+            if(arr[idx]?.job_id) { showToast('Use the top monitor to correct this job'); return false; }
+            const key=appointmentKey;
+            if(arr.some((x,i)=>i!==idx && key(x)===key(payload))) {showToast('This appointment is already saved');return false;}
+            payload.id=arr[idx]?.id||formId;
+            payload.timestamp=new Date().toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'});
+            if(idx<0) arr.push(payload); else arr[idx]={...arr[idx],...payload};
+            saveHistoryToStorage(arr); loadHistory(); saveDraftToStorage(); return true;
+        } catch(e) { showToast('Save failed');return false; }
     }
 
     function clearFields() {
+        formId = uid();
+        for(const opt of [...ui.daySelect.options]) if(opt.value.includes('/')) opt.remove();
+        initializeDropdownDates();
         ui.techSelect.value = '';
         ui.firstName.value = '';
         ui.lastName.value = '';
@@ -1808,22 +1961,25 @@
     }
 
     function restoreItemToForm(item) {
+        formId=appointmentId(item)||uid();
         const parts = (item.fullName || '').split(' ');
-        ui.firstName.value = parts[0] || '';
-        ui.lastName.value = parts.slice(1).join(' ') || '';
+        ui.firstName.value = item.firstName || parts[0] || '';
+        ui.lastName.value = item.lastName || parts.slice(1).join(' ') || '';
         ui.deviceProblem.value = item.deviceProblem || '';
         ui.phoneInput.value = item.phone || '';
         ui.address.value = item.address || '';
         ui.modelNumber.value = item.modelNumber || '';
         ui.emailInput.value = item.email || '';
-        const dayRestore = item.day || 'Today';
-        const opt = Array.from(ui.daySelect.options).find(o => o.getAttribute('data-date') === dayRestore || o.value === dayRestore);
-        ui.daySelect.value = opt ? opt.value : 'Today';
-        ui.startTime.value = item.startTime || '9:00 AM';
-        ui.endTime.value = item.endTime || '12:00 PM';
+        restoreDate(item.day);
+        ui.startTime.value = item.startTime || '';
+        ui.endTime.value = item.endTime || '';
         ui.sc.value = item.sc || '99';
         ui.techSelect.value = item.tech || '';
         ui.note.value = item.note || '';
+        for (const [toggle,box,input] of [[internalNoteToggle,internalNoteField,ui.note],[modelToggle,modelField,ui.modelNumber],[emailToggle,emailField,ui.emailInput]]) {
+            toggle.checked=!!input.value;
+            box.classList.toggle('visible',toggle.checked);
+        }
         if (typeof updatePhoneSmartState === 'function') updatePhoneSmartState();
         if (typeof syncZipFromAddress === 'function') syncZipFromAddress(ui.address.value);
         updateScPreview();
@@ -1875,6 +2031,7 @@
                 const found = allItems.find(en => String(en.id) === id);
                 if (!found) return;
                 restoreItemToForm(found);
+                saveDraftToStorage();
                 const updated = allItems.filter(en => String(en.id) !== id);
                 saveInProgressToStorage(updated);
                 updateInProgressBadge();
@@ -2056,6 +2213,7 @@
 
     document.getElementById('clearAllHistoryBtn').addEventListener('click', async () => {
         if (confirm('Clear all saved notes?')) {
+            hideEntries(getHistoryFromStorage());
             saveHistoryToStorage([]);
             currentHistory = [];
             applyHistoryFilter();
@@ -2075,193 +2233,314 @@
         showToast('Cleared');
     });
 
-    document.getElementById('runBtn').addEventListener('click', async () => {
-        const btn = document.getElementById('runBtn');
-        btn.disabled = true;
-        try {
-            const res = await fetch('http://127.0.0.1:5000/run', { method: 'POST' });
-            const data = await res.json().catch(() => null);
-            if (!res.ok || !data) {
-                showToast('Selenium launcher returned an error');
-            } else if (data.status === 'started') {
-                showToast('Selenium started');
-            } else if (data.status === 'already_running') {
-                showToast('Selenium is already running');
-            } else {
-                showToast(data.message || 'Selenium launcher response unknown');
-            }
-        } catch (err) {
-            showToast('Selenium launcher is not running');
-        } finally {
-            btn.disabled = false;
+    const byId = id => document.getElementById(id);
+    async function api(path, body) {
+        if (webOnly) throw new Error('Automation requires the desktop Clipboard.');
+        const res = await fetch('http://127.0.0.1:5000'+path,{
+            method:body?'POST':'GET', headers:{'X-Clipboard':'2',...(body?{'Content-Type':'application/json'}:{})},
+            body:body?JSON.stringify(body):undefined, signal:AbortSignal.timeout(9000)
+        });
+        const data = await res.json();
+        if (!res.ok) throw Object.assign(new Error(data.message || 'Launcher request rejected'),{field:data.field});
+        return data;
+    }
+    function restoreDate(day) {
+        let opt = [...ui.daySelect.options].find(o=>o.dataset.date===day);
+        if (!opt && /^\d{2}\/\d{2}\/\d{4}$/.test(day)) {
+            opt = new Option(day,day);
+            opt.dataset.date=day;
+            ui.daySelect.add(opt);
         }
+        ui.daySelect.value = opt?.value || '';
+    }
+    function invalid(field, message) {
+        const el = ui[({tech:'techSelect',phone:'phoneInput',day:'daySelect',email:'emailInput'})[field]||field];
+        if(el) {
+            el.setAttribute('aria-invalid','true');
+            el.focus();
+            for (const event of ['change','input']) el.addEventListener(event,()=>el.removeAttribute('aria-invalid'),{once:true});
+        }
+        showToast(message);
+    }
+    function validateEntry(p) {
+        if(!p.firstName) return ['firstName','Enter first name'];
+        if(!p.lastName) return ['lastName','Enter last name'];
+        if(!/^1?\d{10}$/.test(p.phone.replace(/\D/g,''))) return ['phone','Enter a ten-digit phone'];
+        if(!p.address) return ['address','Enter the service address'];
+        if(!p.appliance) return ['deviceProblem','Include a recognized appliance in the problem'];
+        if(isLouisvilleZip(addressZip(p.address)) && p.tech!=='Edem') return ['address','Louisville appointments require Edem'];
+        if(!p.tech || p.tech==='Fuad') return ['tech','Choose a technician with a Slack channel'];
+        if(!/^\d+(\.\d{1,2})?$/.test(p.sc)) return ['sc','Check the service fee'];
+        if(p.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)) return ['email','Check email'];
+        const [m,d,y] = p.day.split('/').map(Number), date = new Date(y,m-1,d);
+        const label=ui.daySelect.value;
+        if(label && !label.includes('/') && calculateDateFromLabel(label)!==p.day) {
+            initializeDropdownDates();
+            ui.daySelect.value=''; updateSelectedDateDisplay();
+            return ['day','Calendar changed. Select the date again.'];
+        }
+        if(formatDateMDY(date)!==p.day || date<businessToday()) return ['day','Select a valid current or future date'];
+        if(!times.includes(p.startTime) || !times.includes(p.endTime) || times.indexOf(p.endTime)<=times.indexOf(p.startTime))
+            return ['endTime','End time must be later than start'];
+    }
+    async function dispatchAppointment(path) {
+        if(submitting) return;
+        const p=getEntryPayload(), issue=validateEntry(p);
+        if(issue) return invalid(...issue);
+        const same=getHistoryFromStorage().find(x=>appointmentId(x)!==p.appointment_id && appointmentKey(x)===appointmentKey(p));
+        if(same) return showToast('Already in History. Open that appointment to continue.');
+        submitting=true;
+        byId('runBtn').disabled=byId('housecallRunBtn').disabled=true;
+        try {
+            saveDraftToStorage();
+            const job=await api(path,p);
+            if(!job.job_id || job.p.appointment_id!==p.appointment_id) throw Error('Missing acceptance. Check progress.');
+            receiveJob(job,true);
+            if(JSON.stringify(getEntryPayload())===JSON.stringify(p)) clearFields();
+            else if(formId===p.appointment_id) { formId=uid(); saveDraftToStorage(); }
+        } catch(e) { invalid(e.field,e.field!==undefined?e.message:'Check launcher and progress before retrying.'); }
+        finally { submitting=false; byId('runBtn').disabled=byId('housecallRunBtn').disabled=false; }
+    }
+    byId('runBtn').onclick=()=>dispatchAppointment('/run');
+    byId('housecallRunBtn').onclick=()=>dispatchAppointment('/run-housecall');
+
+    const jobs = new Map(), monitor=byId('monitor'), picker=byId('jobPicker');
+    const stages=['','Appointment validation','Browser connection','Customer information','Service information',
+        'Scheduling and technician','Final verification','Order creation','Order number retrieval','Slack notification','Completion'];
+    const statusLabels={QUEUED:'Queued',RUNNING:'Processing',RETRYING:'Retrying',PAUSED:'Paused',NEEDS_REVIEW:'Needs review',
+        WAITING_FOR_CORRECTION:'Needs correction',WAITING_FOR_LOGIN:'Login required',SLACK_FAILED:'Slack failed',
+        COMPLETED:'Completed',FAILED:'Failed',CANCELLED:'Automation stopped'};
+    const activeJob=j=>['QUEUED','RUNNING','RETRYING'].includes(j?.state);
+    const jobStatus=j=>j.command ? j.command+' requested' : j.state==='RUNNING' && j.ord ? 'Order created' : statusLabels[j.state];
+    const seconds=ms=>(ms/1000).toFixed(1)+'s';
+    let chosen='', cursor=0, disconnected=false, correcting='';
+    function button(label,fn) {
+        const btn=document.createElement('button');
+        btn.type='button'; btn.textContent=label; btn.onclick=fn;
+        return btn;
+    }
+    function report(j) {
+        const count=j.steps.filter(s=>s.status==='verified').length;
+        return [jobStatus(j),seconds(j.elapsed),count+' verified steps',j.retries+' recoveries',j.manual+' interventions',
+            j.ord?'CRM '+j.ord:j.op==='run'||j.op==='housecall'?'CRM unconfirmed':'',
+            j.slack?'Slack '+j.slack:'',j.last_error?.message].filter(Boolean).join(' · ');
+    }
+    function receiveJob(j,focus=false,batch=false) {
+        const last=jobs.get(j.id);
+        if(last && last.updated>j.updated) return;
+        jobs.set(j.id,j);
+        if(!batch) syncHistory([j]);
+        if(focus || !chosen || (activeJob(j) && !activeJob(jobs.get(chosen)))) chosen=j.id;
+        if(focus) monitor.open=false;
+        if(!batch && (focus || chosen===j.id)) renderMonitor();
+    }
+    function selectJob(id) {
+        if(!jobs.has(id)) return showToast('Reconnect the launcher to open progress');
+        chosen=id; monitor.open=true; renderMonitor(); monitor.scrollIntoView({block:'nearest'});
+    }
+    function tick() {
+        const j=jobs.get(chosen);
+        const live=j && !disconnected && j.at && activeJob(j) ? Math.max(0,Date.now()-j.at) : 0;
+        byId('jobClock').textContent=j?'Elapsed '+seconds(j.elapsed+live):'';
+        byId('compactClock').textContent=j?seconds(j.elapsed+live):'';
+    }
+    const describe=x=>typeof x==='object'?JSON.stringify(x):String(x??'—');
+    function renderMonitor() {
+        const j=jobs.get(chosen);
+        const list=[...jobs.values()].sort((a,b)=>b.updated-a.updated);
+        const options=list.slice(0,35);
+        if(j && !options.includes(j)) options.push(j);
+        picker.replaceChildren(...options.map(x=>new Option([x.op,x.p.fullName||x.p.ord||x.p.zip,x.ord,jobStatus(x)].filter(Boolean).join(' · '),x.id)));
+        picker.value=chosen;
+        const quick=byId('quickAction');
+        quick.replaceChildren();
+        const availability=j?.op==='availability';
+        const title=availability?'Availability':j?.p.fullName||j?.p.ord||j?.op;
+        const status=j && (activeJob(j) && !j.command ? j.step : jobStatus(j));
+        const result=j?.checks.availability;
+        const line=j?[title,result?result.free_windows.length+' slots':status,j.ord].filter(Boolean).join('  ›  '):'Ready';
+        byId('monitorTitle').textContent=disconnected?'Disconnected · '+line:line;
+        byId('monitorTitle').title=j?.error?.message||line;
+        monitor.dataset.tone=disconnected?'warn':!j?'idle':activeJob(j)?'busy':j.state==='COMPLETED'?'done':'warn';
+        if(j && !disconnected) {
+            if(activeJob(j) && !j.command) {
+                const stop=button('Stop',()=>control(j,'stop'));
+                stop.className='stop';quick.append(stop);
+            } else if(j.state==='FAILED' && availability) {
+                quick.append(button('Retry',()=>byId('availFetchBtn').click()));
+            } else if(['FAILED','SLACK_FAILED','PAUSED','WAITING_FOR_LOGIN'].includes(j.state)) {
+                quick.append(button(j.state.endsWith('FAILED')?'Retry':'Resume',()=>control(j,j.state==='SLACK_FAILED'?'slack':'resume')));
+            } else if(j.state==='WAITING_FOR_CORRECTION') quick.append(button('Edit',()=>editJob(j)));
+        }
+        if(!j) return;
+        tick();
+        byId('jobIssue').textContent=[j.error?.message,j.error?.field,j.pending?'Unconfirmed operation: '+j.pending:'',
+            j.state==='NEEDS_REVIEW'?'Inspect the external result. Automatic replay is blocked.':''].filter(Boolean).join(' · ');
+        const panel=byId('stageList');
+        const opened=[...panel.querySelectorAll('details[open]')].map(el=>el.dataset.key);
+        panel.replaceChildren();
+        stages.forEach((label,i)=>{
+            if(!i) return;
+            const records=j.steps.filter(s=>s.stage===i);
+            const current=i===j.stage && j.state!=='COMPLETED';
+            if(!current && !records.length && !['run','housecall'].includes(j.op)) return;
+            const el=document.createElement('details'), head=document.createElement('summary');
+            el.className='dispatch-stage'; el.dataset.key=String(i); el.open=opened.includes(String(i));
+            const last=records.at(-1);
+            const mark=current?(j.error?'!':'●'):last?.status==='verified'?'✓':last?'!':'○';
+            head.textContent=mark+' '+label+' · '+seconds(records.reduce((n,r)=>n+r.duration_ms,0));
+            el.append(head);
+            for(const r of records) {
+                const line=document.createElement('div');
+                line.textContent=r.step+' · '+r.status+' · attempt '+r.attempt+' · '+r.duration_ms+' ms · Expected '+describe(r.expected)+' · Actual '+describe(r.actual)+(r.error?' · '+r.error.code+' '+r.error.message:'');
+                el.append(line);
+            }
+            panel.append(el);
+        });
+        const controls=byId('jobActions');
+        controls.replaceChildren();
+        const act=(label,key)=>controls.append(button(label,()=>control(j,key)));
+        if(j.state!=='COMPLETED') act('View Automation','view');
+        if(activeJob(j) && !j.command) act('Pause','pause');
+        if(j.op!=='availability' || ['PAUSED','WAITING_FOR_LOGIN'].includes(j.state)) {
+            if(['PAUSED','WAITING_FOR_LOGIN'].includes(j.state)) act('Resume','resume');
+            if(j.state==='FAILED') act('Retry Safe Step','resume');
+            if(j.state==='SLACK_FAILED') act('Retry Slack','slack');
+            if(['WAITING_FOR_CORRECTION','FAILED','PAUSED'].includes(j.state) && ['run','housecall'].includes(j.op) && !Object.keys(j.checks).length)
+                controls.append(button('Edit and Continue',()=>editJob(j)));
+        }
+        if(!['CANCELLED','COMPLETED','NEEDS_REVIEW'].includes(j.state)) act('Stop','stop');
+        controls.append(button('View Details',()=>panel.querySelectorAll('details').forEach(e=>e.open=true)));
+        byId('jobReport').textContent=report(j);
+    }
+    async function control(j,action) {
+        if(action==='stop' && !confirm('Stop automation at the next safe boundary? Existing external orders will remain.')) return;
+        try {
+            const result=await api('/control',{id:j.id,action});
+            if(action!=='view') receiveJob(result,true);
+        } catch(e) { showToast(e.message); }
+    }
+    function editJob(j) {
+        correcting=j.id;
+        byId('correctionTitle').textContent=j.p.fullName+' · '+(j.error?.message||j.step);
+        const key=byId('correctionKey');
+        const names={phone:'Phone',address:'Address',firstName:'First name',lastName:'Last name',email:'Email',
+            deviceProblem:'Appliance and problem',day:'Date (MM/DD/YYYY)',tech:'Technician',sc:'Service fee',
+            startTime:'Start time',endTime:'End time',modelNumber:'Model',note:'Internal note'};
+        key.replaceChildren(...Object.entries(names).map(([k,v])=>new Option(v,k)));
+        key.value=names[j.error?.field]?j.error.field:'phone';
+        key.onchange=()=>{
+            const field=key.value;
+            const source={tech:ui.techSelect,startTime:ui.startTime,endTime:ui.endTime}[field];
+            const input=source?source.cloneNode(true):document.createElement('input');
+            input.id='revisionValue'; input.value=j.p[field]||'';
+            byId('correctionValue').replaceChildren(input);
+        };
+        key.onchange(); byId('correctionError').textContent=''; byId('correction').showModal();
+    }
+    byId('dismissCorrection').onclick=()=>byId('correction').close();
+    byId('correctionForm').onsubmit=async e=>{
+        e.preventDefault();
+        try {
+            const patch={[byId('correctionKey').value]:byId('revisionValue').value};
+            receiveJob(await api('/control',{id:correcting,action:'edit',patch}),true);
+            byId('correction').close();
+        } catch(e) { byId('correctionError').textContent=e.message; }
+    };
+    document.addEventListener('click',e=>{if(!e.target.closest('#liveStrip,.history-item')) monitor.open=false;});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape') monitor.open=false;});
+    picker.onchange=()=>selectJob(picker.value);
+    async function pollJobs() {
+        try {
+            const data=await api('/jobs?since='+cursor);
+            const wasOffline=disconnected;
+            disconnected=false;
+            const changes=data.jobs.slice().reverse();
+            for(const j of changes) receiveJob(j,false,true);
+            if(changes.length) syncHistory(changes);
+            if(!cursor && ![...jobs.values()].some(activeJob) && changes.length) {
+                chosen=changes.findLast(j=>!['CANCELLED','COMPLETED'].includes(j.state) && j.op!=='availability')?.id || changes.at(-1).id;
+            }
+            cursor=data.cursor;
+            if(wasOffline || !chosen || data.jobs.length) renderMonitor();
+        } catch(e) {
+            disconnected=true; renderMonitor();
+        } finally {
+            setTimeout(pollJobs,[...jobs.values()].some(activeJob)?750:3000);
+        }
+    }
+
+    const orderDialog=byId('orderDialog'),orderAction=byId('orderAction'),orderInput=byId('orderInput');
+    const startOrder=byId('rescheduleStartTime'),endOrder=byId('rescheduleEndTime');
+    let selectedOrder=null;
+    for(const t of times) { startOrder.add(new Option(t,t)); endOrder.add(new Option(t,t)); }
+    const orderDay=byId('orderDay');
+    function populateOrderDays(currentDate) {
+        orderDay.replaceChildren(new Option('Select day',''));
+        for(const label of ['Today','Tomorrow','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']) {
+            const date=calculateDateFromLabel(label);
+            const option=new Option(label+' · '+date,label);
+            option.dataset.date=date;
+            orderDay.add(option);
+            if(!orderDay.value && date===currentDate) orderDay.value=label;
+        }
+    }
+    function switchAction() {
+        byId('orderDay').disabled=orderAction.value==='cancel';
+        byId('scheduleFields').hidden=orderAction.value!=='reschedule';
+        byId('reasonField').hidden=orderAction.value!=='cancel';
+        orderDialog.classList.toggle('cancel',orderAction.value==='cancel');
+        byId('confirmOrderAction').textContent=orderAction.value==='cancel'?'Cancel order':'Approve reschedule';
+    }
+    function openOrderAction(item,op,ord) {
+        selectedOrder=item?{ord,name:item.fullName,aid:verifiedOrd(item)?appointmentId(item):uid(),op}:null;
+        orderAction.value=op; orderAction.disabled=!!item;
+        orderInput.readOnly=!!item; orderInput.value=selectedOrder?.ord||'';
+        byId('orderTitle').textContent=item?item.fullName+' · '+selectedOrder.ord:'Manage an order';
+        populateOrderDays(item?.day);
+        startOrder.value=item?.startTime||'';endOrder.value=item?.endTime||'';
+        byId('cancelReasonInput').value='';byId('orderError').textContent='';
+        orderAction.parentElement.hidden=orderInput.parentElement.hidden=!!item;
+        switchAction();orderDialog.showModal();
+        if(item) (op==='cancel'?byId('cancelReasonInput'):orderDay).focus();
+    }
+    byId('manualOrder').onclick=()=>openOrderAction(null,'reschedule');
+    byId('closeOrderDialog').onclick=()=>orderDialog.close();
+    orderAction.onchange=switchAction;
+    startOrder.onchange=()=>endOrder.selectedIndex=Math.min(startOrder.selectedIndex+3,times.length-1);
+    byId('orderForm').addEventListener('keydown',e=>{
+        if(e.key==='Enter' && e.target.tagName==='INPUT') e.preventDefault();
     });
-
-    // ===== KEYBOARD SHORTCUTS (#8) =====
-    document.getElementById('housecallRunBtn').addEventListener('click', async () => {
-        const btn = document.getElementById('housecallRunBtn');
-        btn.disabled = true;
+    byId('orderForm').onsubmit=async e=>{
+        e.preventDefault();
+        const btn=byId('confirmOrderAction');
+        if(btn.disabled) return;
+        const ord=selectedOrder?.ord||normalizeOrd(orderInput.value);
+        const op=selectedOrder?.op||orderAction.value;
+        const p={ord,appointment_id:selectedOrder?.aid||uid(),fullName:selectedOrder?.name||''};
         try {
-            const res = await fetch('http://127.0.0.1:5000/run-housecall', { method: 'POST' });
-            const data = await res.json().catch(() => null);
-            if (!res.ok || !data) {
-                showToast('Housecall launcher returned an error');
-            } else if (data.status === 'started') {
-                showToast('Housecall Pro automation started');
-            } else if (data.status === 'already_running') {
-                showToast('Housecall Pro automation is already running');
+            if(!ord) throw Error('Enter a valid ORD number');
+            if(op==='cancel') {
+                p.reason=byId('cancelReasonInput').value.trim() || '.';
             } else {
-                showToast(data.message || 'Housecall launcher response unknown');
+                p.day=calculateDateFromLabel(orderDay.value);
+                if(!p.day || p.day!==orderDay.selectedOptions[0]?.dataset.date) {
+                    populateOrderDays();
+                    throw Error('Select the appointment day again.');
+                }
+                p.startTime=startOrder.value; p.endTime=endOrder.value;
+                if(!p.day || !p.startTime || endOrder.selectedIndex<=startOrder.selectedIndex) throw Error('Select a valid date and time range');
             }
-        } catch (err) {
-            showToast('Selenium launcher is not running');
-        } finally {
-            btn.disabled = false;
-        }
-    });
+            if(!selectedOrder && !confirm([op==='cancel'?'Cancel order?':'Reschedule order?',p.fullName,ord,p.reason||[p.day,p.startTime,p.endTime].join(' · ')].filter(Boolean).join('\n'))) return;
+            btn.disabled=true;
+            const j=await api('/run-'+op,p);
+            orderDialog.close();closeModal();receiveJob(j,true);
+        } catch(err) {byId('orderError').textContent=err.message;}
+        finally {btn.disabled=false;}
+    };
 
-    // ===== RESCHEDULE & CANCEL ORDER BOX & AUTOMATION =====
-    const rescheduleToggleBtn  = document.getElementById('rescheduleToggleBtn');
-    const rescheduleBox        = document.getElementById('rescheduleBox');
-    const rescheduleOrdInput   = document.getElementById('rescheduleOrdInput');
-    const rescheduleDateSelect = document.getElementById('rescheduleDateSelect');
-    const rescheduleStartTime  = document.getElementById('rescheduleStartTime');
-    const rescheduleEndTime    = document.getElementById('rescheduleEndTime');
-    const rescheduleFetchBtn   = document.getElementById('rescheduleFetchBtn');
-    const cancelOrdInput       = document.getElementById('cancelOrdInput');
-    const cancelReasonInput    = document.getElementById('cancelReasonInput');
-    const cancelOrderBtn       = document.getElementById('cancelOrderBtn');
-
-    if (rescheduleStartTime && rescheduleEndTime) {
-        times.forEach(t => {
-            rescheduleStartTime.appendChild(new Option(t, t));
-            rescheduleEndTime.appendChild(new Option(t, t));
-        });
-        rescheduleStartTime.value = '9:00 AM';
-        rescheduleEndTime.value = '12:00 PM';
-        rescheduleStartTime.addEventListener('change', () => {
-            const sIdx = rescheduleStartTime.selectedIndex;
-            if (sIdx !== -1) {
-                rescheduleEndTime.selectedIndex = Math.min(sIdx + 3, times.length - 1);
-            }
-        });
-    }
-
-    if (rescheduleDateSelect) {
-        Array.from(ui.daySelect.options).forEach(opt => {
-            const dAttr = opt.getAttribute('data-date');
-            const rOpt = rescheduleDateSelect.querySelector(`option[value="${opt.value}"]`);
-            if (rOpt && dAttr) rOpt.setAttribute('data-date', dAttr);
-        });
-    }
-
-    if (rescheduleToggleBtn && rescheduleBox) {
-        rescheduleToggleBtn.addEventListener('click', () => {
-            const isOpen = rescheduleBox.classList.toggle('open');
-            if (isOpen && rescheduleOrdInput) {
-                rescheduleOrdInput.focus();
-            }
-        });
-    }
-
-    function bindOrdNumericInput(inputEl, submitBtn) {
-        if (!inputEl) return;
-        inputEl.addEventListener('input', () => {
-            inputEl.value = inputEl.value.replace(/^ORD-?/i, '').replace(/\D/g, '');
-        });
-        inputEl.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                if (submitBtn && !submitBtn.disabled) submitBtn.click();
-            }
-        });
-    }
-
-    async function postLauncherAction(btn, endpoint, payload, startedMsg, actionLabel) {
-        const origText = btn ? btn.textContent : '';
-        if (btn) {
-            btn.disabled = true;
-            btn.textContent = '…';
-        }
-        try {
-            const res = await fetch(`http://127.0.0.1:5000${endpoint}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-            const data = await res.json().catch(() => null);
-            if (!res.ok || !data) {
-                showToast(`${actionLabel} launcher returned an error`);
-            } else if (data.status === 'started') {
-                showToast(startedMsg);
-            } else if (data.status === 'already_running') {
-                showToast(`${actionLabel} automation is already running`);
-            } else {
-                showToast(data.message || `${actionLabel} launcher response unknown`);
-            }
-        } catch (err) {
-            showToast('Selenium launcher is not running (port 5000)');
-        } finally {
-            if (btn) {
-                btn.disabled = false;
-                btn.textContent = origText;
-            }
-        }
-    }
-
-    bindOrdNumericInput(rescheduleOrdInput, rescheduleFetchBtn);
-    bindOrdNumericInput(cancelOrdInput, cancelOrderBtn);
-
-    if (cancelReasonInput) {
-        cancelReasonInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                if (cancelOrderBtn && !cancelOrderBtn.disabled) cancelOrderBtn.click();
-            }
-        });
-    }
-
-    if (rescheduleFetchBtn) {
-        rescheduleFetchBtn.addEventListener('click', () => {
-            const ordNum = (rescheduleOrdInput ? rescheduleOrdInput.value : '').replace(/^ORD-?/i, '').trim();
-            if (!ordNum) {
-                showToast('Enter an ORD number first (e.g. 1938)');
-                if (rescheduleOrdInput) rescheduleOrdInput.focus();
-                return;
-            }
-            const dateLabel = rescheduleDateSelect ? rescheduleDateSelect.value : 'Today';
-            const computedDate = calculateDateFromLabel(dateLabel);
-            const startVal = rescheduleStartTime ? rescheduleStartTime.value : '9:00 AM';
-            const endVal = rescheduleEndTime ? rescheduleEndTime.value : '12:00 PM';
-            postLauncherAction(
-                rescheduleFetchBtn,
-                '/run-reschedule',
-                { ord: ordNum, date: computedDate, start_time: startVal, end_time: endVal },
-                `Rescheduling ORD-${ordNum}...`,
-                'Reschedule'
-            );
-        });
-    }
-
-    if (cancelOrderBtn) {
-        cancelOrderBtn.addEventListener('click', () => {
-            const ordNum = (cancelOrdInput ? cancelOrdInput.value : '').replace(/^ORD-?/i, '').trim();
-            if (!ordNum) {
-                showToast('Enter an ORD number first (e.g. 1938)');
-                if (cancelOrdInput) cancelOrdInput.focus();
-                return;
-            }
-            const reasonVal = cancelReasonInput ? cancelReasonInput.value.trim() : '';
-            postLauncherAction(
-                cancelOrderBtn,
-                '/run-cancel',
-                { ord: ordNum, reason: reasonVal },
-                `Canceling ORD-${ordNum}...`,
-                'Cancel'
-            );
-        });
-    }
     document.addEventListener('keydown', (e) => {
+        if(document.querySelector('dialog[open]')) return;
         const mod = e.ctrlKey || e.metaKey;
         if (mod && !e.shiftKey && (e.key === 'b' || e.key === 'B')) {
             e.preventDefault();
@@ -2324,6 +2603,7 @@
     }
 
     async function askGemini(userInput) {
+        if (!localKeys.GEMINI_API_KEY) throw new Error('Address AI requires the desktop Clipboard.');
         const regionHint = window._detectedPhoneRegion || 'Primary service areas: Dallas-Fort Worth TX (750xx-760xx), Columbus OH (430xx-432xx), Louisville KY (400xx-402xx)';
         const prompt = `You are an expert on US postal geography and address formatting for an appliance repair service operating primarily in:
 - Dallas / Plano / Frisco / Southlake / Arlington / Irving / Richardson, TX (ZIPs 750xx–760xx)
@@ -2332,7 +2612,7 @@
 Customer phone region context: ${regionHint}
 Rules: 1. ZIP Code Priority; 2. Format: [Street], [City], [ST] [ZIP]; 3. Infer missing city/state/ZIP using the service areas above; 4. Invalid → "Invalid Address"; 5. Return ONLY the formatted address line.
 User input: ${userInput}`;
-        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`, {
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${localKeys.GEMINI_API_KEY}`, {
             method:'POST', headers:{'Content-Type':'application/json'},
             body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
         });
@@ -2486,11 +2766,12 @@ User input: ${userInput}`;
         });
 
         async function extractWithGroq(text) {
+            if (!localKeys.GROQ_API_KEY) throw new Error('Voice extraction requires the desktop Clipboard.');
             const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${GROQ_API_KEY}`
+                    'Authorization': `Bearer ${localKeys.GROQ_API_KEY}`
                 },
                 body: JSON.stringify({
                     model: 'openai/gpt-oss-20b',
@@ -2611,7 +2892,6 @@ Return JSON:
     };
 
     const CRM_TO_CLIPBOARD_TECH = {
-        'Tony Ali':      'Fateh',
         'Emin Mammad':   'Emin',
         'Sharif Aa':     'Sharif',
         'Gudrat Muradi': 'Gudrat',
@@ -2665,12 +2945,7 @@ Return JSON:
     
 
     const louisvilleZipCodes = [
-      "40031", "40047", "40059", "40065", "40118", "40165",
-      "40204", "40207", "40209", "40211", "40214", "40215",
-      "40216", "40218", "40220", "40222", "40229", "40241",
-      "40242", "40243", "40245", "40258", "40272", "40291",
-      "40014", "40026", "40160", "40203", "40205", "40210",
-       "40212", "40219", "40223", "40299"
+        "40014", "40026", "40031", "40047", "40059", "40065", "40118", "40160", "40165"
     ];
 
     const sharedZipSet = new Set(sharedZipCodes);
@@ -2678,10 +2953,10 @@ Return JSON:
     const gudratZipSet = new Set(gudratZipCodes.filter(z => !sharedZipSet.has(z) && !eminZipSet.has(z)));
     const sharifZipSet = new Set(sharifZipCodes);
     const louisvilleZipSet = new Set(louisvilleZipCodes);
+    const isLouisvilleZip = zip => louisvilleZipSet.has(zip) || /^402\d{2}$/.test(zip || '');
 
     const TECH_OPTION_LOOKUP = {
         EDEM:   { value: 'Edem Sary',     label: 'Edem' },
-        TONY:   { value: 'Tony Ali',      label: 'Tony' },
         SHARIF: { value: 'Sharif Aa',     label: 'Sharif' },
         EMIN:   { value: 'Emin Mammad',   label: 'Emin' },
         GUDRAT: { value: 'George Muradi', label: 'Gudrat' }
@@ -2813,6 +3088,7 @@ Return JSON:
         if (!force && currentRaw === lastEvaluatedZipRaw) return;
         lastEvaluatedZipRaw = currentRaw;
         const zip = normalizeAndExtractZip(zipEl.value);
+        availTechSelect.disabled = isLouisvilleZip(zip);
 
         if (!zip) {
             setParentBoxRegionColor(null);
@@ -2821,14 +3097,10 @@ Return JSON:
             return;
         }
 
-        // A. LOUISVILLE — YELLOW (#FFD400): Show EDEM / TONY choices, wait for user selection
-        if (louisvilleZipSet.has(zip)) {
+        if (isLouisvilleZip(zip)) {
             setParentBoxRegionColor('yellow');
-            restoreAutoTechSelectionIfNeeded();
-            renderZipTechChoices([
-                { key: 'EDEM', color: 'yellow' },
-                { key: 'TONY', color: 'yellow' }
-            ]);
+            renderZipTechChoices([]);
+            assignTechInAvailDropdown('EDEM');
             return;
         }
 
@@ -2933,31 +3205,26 @@ Return JSON:
 
     availFetchBtn.addEventListener('click', async () => {
         const zip = availZipInput.value.trim();
+        if (isLouisvilleZip(zip) && availTechSelect.value !== TECH_OPTION_LOOKUP.EDEM.value)
+            evaluateZipRegion(true);
         const directTech = availTechSelect ? availTechSelect.value.trim() : '';
         const isDirectMode = Boolean(directTech);
         if (!isDirectMode && zip.length !== 5) {
             alert('Enter a 5-digit zip code first (or select a technician).');
             return;
         }
-        if (false) {
-            alert('Enter a 5-digit zip code first.');
-            return;
-        }
+
 
         smartState.zip = zip;
         smartState.date = calculateDateFromLabel(availDateSelect.value);
         smartState.dateLabel = availDateSelect.value;
-
-        try {
-            await fetch('http://127.0.0.1:5000/clear-free-windows', { method: 'POST' });
-        } catch (e) {}
 
         smartState.selectedTimeframe = null;
         smartState.timeframes = [];
         smartState.fetchedTech = directTech || '';
         const loadingText = isDirectMode
             ? `Fetching Smart Assign times for ${availTechSelect.options[availTechSelect.selectedIndex].text}…`
-            : 'Waiting for you to 1pick a tech on Maps (press 1-5)…';
+            : 'Waiting for you to pick a tech on Maps (press 1-4)…';
 
         resultsBox.classList.add('open');
         resultsBox.classList.remove('collapsed');
@@ -2973,62 +3240,46 @@ Return JSON:
         const originalText = availFetchBtn.textContent;
         availFetchBtn.textContent = '…';
 
+        const p={appointment_id:uid(),day:smartState.date,zip,tech:directTech,mode:isDirectMode?'direct':'maps'};
+        smartState.request=p.appointment_id;
+        smartState.direct=directTech;
         try {
-            const res = await fetch('http://127.0.0.1:5000/open-smart-assign', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    zip_code: zip,
-                    date: smartState.date,
-                    mode: isDirectMode ? 'direct' : 'maps',
-                    tech: directTech,
-                    is_today: availDateSelect.value === 'Today'
-                })
-            });
-            const data = await res.json().catch(() => null);
-            if (!res.ok || !data || data.status !== 'started') {
-                timeframesContainer.innerHTML = `<div class="error-text">Launcher error: ${data ? (data.message || data.status) : 'no response'}</div>`;
-                resultsLabel.textContent = 'Availability Results - Error';
-                availFetchBtn.disabled = false;
-                availFetchBtn.textContent = originalText;
-                return;
+            let j=await api('/open-smart-assign',p);
+            receiveJob(j,true);
+            const deadline=Date.now()+180000;
+            while(activeJob(j) && Date.now()<deadline) {
+                await new Promise(resolve=>setTimeout(resolve,500));
+                j=await api('/jobs/'+j.id);
             }
-        } catch (err) {
-            timeframesContainer.innerHTML = `<div class="error-text">Launcher not running (port 5000)</div>`;
-            resultsLabel.textContent = 'Availability Results - Error';
-            availFetchBtn.disabled = false;
-            availFetchBtn.textContent = originalText;
-            return;
+            receiveJob(j);
+            const result=j.checks.availability;
+            if(j.state!=='COMPLETED' || !result) throw Error(j.error?.message || 'No confirmed results. Check progress.');
+            if(result.request!==j.id || result.day!==p.day || result.zip!==zip || (directTech && result.tech!==directTech)
+                || !CRM_TO_CLIPBOARD_TECH[result.tech] || !availabilityCurrent(p.appointment_id)) throw Error('Lookup changed. Fetch again.');
+            renderResults(result);
+        } catch(e) {
+            timeframesContainer.textContent=e.message;
+            resultsLabel.textContent='Availability unavailable';
+        } finally {
+            availFetchBtn.disabled=false;
+            availFetchBtn.textContent=originalText;
         }
-
-        const deadline = Date.now() + 3 * 60 * 1000;
-        let done = false;
-        while (Date.now() < deadline && !done) {
-            await new Promise(r => setTimeout(r, 350));
-            try {
-                const r = await fetch('http://127.0.0.1:5000/get-free-windows');
-                const d = await r.json();
-                if (d.status === 'ready') {
-                    renderResults(d);
-                    done = true;
-                } else if (d.status === 'error') {
-                    timeframesContainer.innerHTML = `<div class="error-text">Error: ${escapeHtml(d.message || 'unknown')}</div>`;
-                    resultsLabel.textContent = 'Availability Results - Error';
-                    done = true;
-                }
-            } catch (e) { /* keep polling */ }
-        }
-        if (!done) {
-            timeframesContainer.innerHTML = `<div class="error-text">Timed out waiting for the flow to finish.</div>`;
-            resultsLabel.textContent = 'Availability Results - Timeout';
-        }
-
-        availFetchBtn.disabled = false;
-        availFetchBtn.textContent = originalText;
     });
+    for (const input of [availZipInput,availTechSelect,availDateSelect]) {
+        input.addEventListener('change',()=>{
+            if(smartState.request && !availabilityCurrent(smartState.request)) {
+                smartState.request=null;smartState.timeframes=[];
+                timeframesContainer.replaceChildren();resultsLabel.textContent='Selection changed · fetch availability again';
+            }
+        });
+    }
+    function availabilityCurrent(id) {
+        return id===smartState.request && smartState.zip===availZipInput.value.trim()
+            && smartState.date===calculateDateFromLabel(availDateSelect.value) && smartState.direct===availTechSelect.value;
+    }
 
     function calculateDateFromLabel(label) {
-        const today = new Date();
+        const today = businessToday();
         today.setHours(0, 0, 0, 0);
 
         if (label === 'Today') return formatDateMDY(today);
@@ -3040,7 +3291,7 @@ Return JSON:
 
         const dayMap = { Sunday:0, Monday:1, Tuesday:2, Wednesday:3, Thursday:4, Friday:5, Saturday:6 };
         const targetIdx = dayMap[label];
-        if (targetIdx === undefined) return formatDateMDY(today);
+        if (targetIdx === undefined) return '';
 
         const currentIdx = today.getDay();
         let diff = targetIdx - currentIdx;
@@ -3059,7 +3310,7 @@ Return JSON:
         const free = smartState.timeframes;
         const busy = smartState.busyWindows;
 
-        resultsLabel.textContent = `Results - ${busy.length} busy · ${free.length} free`;
+        resultsLabel.textContent = d.tech+" · "+d.day+" · "+`${busy.length} busy · ${free.length} free`;
 
         let busyHtml = '';
         if (busy.length) {
@@ -3104,7 +3355,10 @@ Return JSON:
         });
     }
 
-        function applyTimeframe(timeStr) {
+    function applyTimeframe(timeStr) {
+        if(!availabilityCurrent(smartState.request) || !smartState.timeframes.includes(timeStr)) return showToast('Lookup changed. Fetch again.');
+        if(ui.techSelect.disabled && CRM_TO_CLIPBOARD_TECH[smartState.fetchedTech]!=='Edem')
+            return showToast('Use Edem for this Louisville address');
         const parts = timeStr.split('-').map(s => s.trim());
         if (parts.length !== 2) {
             alert('Invalid timeframe format.');
@@ -3114,13 +3368,7 @@ Return JSON:
         setSelectValue(ui.startTime, parts[0]);
         setSelectValue(ui.endTime,   parts[1]);
 
-        const dayValue = availDateSelect.value;
-        for (const opt of ui.daySelect.options) {
-            if (opt.value === dayValue) {
-                ui.daySelect.value = opt.value;
-                break;
-            }
-        }
+        restoreDate(smartState.date);
         updateSelectedDateDisplay();
 
         const crmTech = smartState.fetchedTech;
@@ -3142,6 +3390,7 @@ Return JSON:
             if (b) b.textContent = match ? 'Set' : 'Set';
         });
         updateRightBoxState();
+        saveDraftToStorage();
         showToast(`Applied: ${timeStr}`);
 
         // ── Results box: gizlətmə, sadəcə COLLAPSE et (başlıq qalsın) ──
@@ -3177,6 +3426,7 @@ Return JSON:
         if (isRestoringDraft) return;
         try {
             const draft = {
+                appointment_id:formId, absoluteDay:ui.daySelect.selectedOptions[0]?.dataset.date||'',
                 firstName: ui.firstName.value,
                 lastName: ui.lastName.value,
                 phone: ui.phoneInput.value,
@@ -3228,7 +3478,9 @@ Return JSON:
             }
             if (d.email !== undefined) ui.emailInput.value = d.email;
             if (d.sc !== undefined) ui.sc.value = d.sc;
-            if (d.daySelect !== undefined) ui.daySelect.value = d.daySelect;
+            if (d.appointment_id) formId = d.appointment_id;
+            if (Object.hasOwn(d,'absoluteDay')) restoreDate(d.absoluteDay);
+            else if (d.daySelect !== undefined) ui.daySelect.value = d.daySelect;
             if (d.startTime !== undefined) setSelectValue(ui.startTime, d.startTime);
             if (d.endTime !== undefined) setSelectValue(ui.endTime, d.endTime);
             if (d.techSelect !== undefined) ui.techSelect.value = d.techSelect;
@@ -3290,21 +3542,21 @@ Return JSON:
         '43228': { city: 'Columbus', state: 'OH', tech: 'Sharif' },
         '43230': { city: 'Columbus', state: 'OH', tech: 'Sharif' },
         '43016': { city: 'Dublin', state: 'OH', tech: 'Sharif' },
-        // Louisville Metro, KY (Fateh / Tony)
-        '40258': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
-        '40243': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
-        '40291': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
-        '40207': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
-        '40218': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
-        '40216': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
-        '40272': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
-        '40204': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
-        '40245': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
-        '40220': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
-        '40241': { city: 'Louisville', state: 'KY', tech: 'Fateh' },
-        '40031': { city: 'La Grange', state: 'KY', tech: 'Fateh' },
-        '40118': { city: 'Fairdale', state: 'KY', tech: 'Fateh' },
-        '40165': { city: 'Shepherdsville', state: 'KY', tech: 'Fateh' }
+        // Louisville Metro, KY (Edem)
+        '40258': { city: 'Louisville', state: 'KY', tech: 'Edem' },
+        '40243': { city: 'Louisville', state: 'KY', tech: 'Edem' },
+        '40291': { city: 'Louisville', state: 'KY', tech: 'Edem' },
+        '40207': { city: 'Louisville', state: 'KY', tech: 'Edem' },
+        '40218': { city: 'Louisville', state: 'KY', tech: 'Edem' },
+        '40216': { city: 'Louisville', state: 'KY', tech: 'Edem' },
+        '40272': { city: 'Louisville', state: 'KY', tech: 'Edem' },
+        '40204': { city: 'Louisville', state: 'KY', tech: 'Edem' },
+        '40245': { city: 'Louisville', state: 'KY', tech: 'Edem' },
+        '40220': { city: 'Louisville', state: 'KY', tech: 'Edem' },
+        '40241': { city: 'Louisville', state: 'KY', tech: 'Edem' },
+        '40031': { city: 'La Grange', state: 'KY', tech: 'Edem' },
+        '40118': { city: 'Fairdale', state: 'KY', tech: 'Edem' },
+        '40165': { city: 'Shepherdsville', state: 'KY', tech: 'Edem' }
     };
 
     const AREA_CODE_REGIONS = {
@@ -3424,7 +3676,7 @@ Return JSON:
             const addr = (item.address || '').replace(/,\s*USA$/i, '').trim();
             const m = addr.match(/,\s*([A-Za-z .]+?),\s*([A-Z]{2})\s+(\d{5})$/);
             if (m) {
-                map[m[3]] = { city: m[1].trim(), state: m[2], tech: item.tech || (map[m[3]] && map[m[3]].tech) || '' };
+                map[m[3]] = { city: m[1].trim(), state: m[2], tech: isLouisvilleZip(m[3]) ? 'Edem' : item.tech || map[m[3]]?.tech || '' };
             }
         }
         return map;
@@ -3531,10 +3783,23 @@ Return JSON:
     const addressGhostHint = document.getElementById('addressGhostHint');
     let currentAddressFull = '';
 
+    function addressZip(addrStr) {
+        // A five-digit house number at the start of the street is not a ZIP.
+        return String(addrStr || '').trim().replace(/^\d{5}\s+/, '').match(/\b\d{5}\b/g)?.at(-1);
+    }
+
     function syncZipFromAddress(addrStr) {
-        const zipMatch = String(addrStr || '').match(/\b(\d{5})\b/);
-        if (zipMatch && availZipInput) {
-            availZipInput.value = zipMatch[1];
+        const zip = addressZip(addrStr);
+        if (zip && availZipInput) availZipInput.value = zip;
+        const edemOnly = isLouisvilleZip(zip);
+        const wasLocked = ui.techSelect.disabled;
+        ui.techSelect.disabled = edemOnly;
+        if (edemOnly && ui.techSelect.value !== 'Edem') {
+            ui.techSelect.value = 'Edem';
+            updateRightBoxState();
+        } else if (!edemOnly && wasLocked && ui.techSelect.value === 'Edem') {
+            ui.techSelect.value = '';
+            updateRightBoxState();
         }
     }
 
@@ -3623,7 +3888,7 @@ Return JSON:
     window._acceptAddressGhost = acceptAddressGhost;
 
     // --- 4B-2. Google Places API Live Address Dropdown (Strictly DFW, Louisville & Columbus) ---
-    const GOOGLE_PLACES_API_KEY = 'AIzaSyDd5WwvNceHkEcoIXlXnJDifOqMNPcZ1qI';
+
     const PLACES_MIN_CHARS = 5;
     const PLACES_DEBOUNCE_MS = 450;
     const addressPlacesDropdown = document.getElementById('addressPlacesDropdown');
@@ -3723,7 +3988,7 @@ Return JSON:
         if (typeof evaluateZipRegion === 'function') evaluateZipRegion();
         updateLeftBoxState();
 
-        if (chosen.placeId) {
+        if (chosen.placeId && localKeys.GOOGLE_PLACES_API_KEY) {
             const sessionToken = getPlacesSessionToken();
             currentPlacesSessionToken = null; // Consume session token on place selection
             try {
@@ -3732,7 +3997,7 @@ Return JSON:
                     {
                         method: 'GET',
                         headers: {
-                            'X-Goog-Api-Key': GOOGLE_PLACES_API_KEY,
+                            'X-Goog-Api-Key': localKeys.GOOGLE_PLACES_API_KEY,
                             'X-Goog-FieldMask': 'formattedAddress'
                         }
                     }
@@ -3766,7 +4031,7 @@ Return JSON:
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'X-Goog-Api-Key': GOOGLE_PLACES_API_KEY,
+                'X-Goog-Api-Key': localKeys.GOOGLE_PLACES_API_KEY,
                 'X-Goog-FieldMask': 'suggestions.placePrediction.placeId,suggestions.placePrediction.text.text,suggestions.placePrediction.structuredFormat'
             },
             body: JSON.stringify(body),
@@ -3798,7 +4063,7 @@ Return JSON:
     async function fetchPlacesAutocomplete(query) {
         const trimmed = String(query || '').trim();
         // 1. Minimum 5 characters required before firing autocomplete
-        if (trimmed.length < PLACES_MIN_CHARS) {
+        if (!localKeys.GOOGLE_PLACES_API_KEY || trimmed.length < PLACES_MIN_CHARS) {
             closePlacesDropdown();
             return;
         }
@@ -4232,8 +4497,9 @@ Return JSON:
             const res = await fetch('http://127.0.0.1:5000/', { signal: ctrl.signal });
             clearTimeout(t);
             if (res.ok) {
-                launcherStatusEl.classList.remove('offline');
-                launcherStatusEl.textContent = 'Ready';
+                const health=await res.json();
+                launcherStatusEl.classList.toggle('offline',health.browser===false);
+                launcherStatusEl.textContent = health.browser===false?'Chrome offline':health.busy?'Browser busy':'Ready';
             } else {
                 throw new Error('bad status');
             }
@@ -4243,8 +4509,17 @@ Return JSON:
             launcherStatusEl.textContent = 'Port 5000 Offline';
         }
     }
-    checkLauncherPort();
-    setInterval(checkLauncherPort, 4000);
+    if (webOnly) {
+        launcherStatusEl.textContent = 'Web only';
+        launcherStatusEl.title = 'Automation runs on the desktop Clipboard.';
+        byId('monitorTitle').textContent = 'Live Log is available on desktop';
+        byId('jobIssue').textContent = 'This page saves drafts and history on this device only.';
+    } else {
+        pollJobs();
+        setInterval(tick,500);
+        checkLauncherPort();
+        setInterval(checkLauncherPort, 4000);
+    }
 
     restoreDraftFromStorage();
     updatePhoneSmartState();

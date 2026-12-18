@@ -125,7 +125,9 @@ The front end contains optional integrations for:
 - **Groq** for extracting structured details from the voice transcript.
 - **Browser speech recognition** for speech-to-text. Availability depends on browser support and permissions.
 
-The HTML currently contains hard-coded API credential values. They are intentionally not reproduced here. Since the repository is public, treat those credentials as exposed: revoke/rotate them with the relevant providers, then move secrets out of the HTML and into a safer configuration or server-side endpoint before continuing to use those integrations. A key embedded in browser JavaScript cannot be kept secret from users.
+For desktop use, set GEMINI_API_KEY, GROQ_API_KEY and GOOGLE_PLACES_API_KEY in the environment or in the ignored .env.local file in the repository root. Use one unquoted NAME=value per line. The launcher inserts these values into the local browser page, where they remain visible to the desktop user. Rotate any credentials present in earlier Git history.
+
+Vercel serves only the static automationsystem folder. Drafts and history are local to each browser. Open the desktop Clipboard for Selenium, Live Log, AI and Places.
 
 ## Important security and privacy notes
 
